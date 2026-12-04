@@ -3,6 +3,7 @@ import { countLevels } from './engine/checker';
 import Review from './ui/pages/Review';
 import { Compose, Library, ProgramPage, Slides } from './ui/pages/Stubs';
 import Home from './ui/pages/Home';
+import DanhGia from './ui/pages/DanhGia';
 import { go, useRoute } from './ui/router';
 import { SessionProvider, useSession } from './ui/session';
 import Shell from './ui/Shell';
@@ -18,6 +19,7 @@ function Routes() {
       {route === 'soat' && <Review />}
       {route === 'soan' && <Compose />}
       {route === 'slide' && <Slides />}
+      {route === 'danh-gia' && <DanhGia />}
       {route === 'thu-vien' && <Library />}
       {route === 'chuong-trinh' && <ProgramPage />}
     </Shell>

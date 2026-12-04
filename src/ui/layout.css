@@ -111,3 +111,16 @@ a.file:hover { border-color: var(--leaf); }
 .aibox > div { flex: 1 1 240px; display: grid; gap: 2px; }
 .preview-m { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; }
 .preview-m > summary { min-height: 48px; color: var(--leaf); }
+
+/* ---------- trang Đánh giá trẻ ---------- */
+.bigdrop.small { padding: 18px 14px; }
+.bigdrop.small strong { font-size: 17px; }
+.dg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.dg-grow { flex: 1 1 260px; min-width: 0; word-break: break-word; }
+.dg details > summary { cursor: pointer; min-height: 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.dg-lech ul, .dg-nd ol, .dg-cd { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; }
+.dg-lech li.loi b { color: var(--xem); }
+.dg-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.dg .field { display: grid; gap: 4px; }
+.dg .field > span { font-size: 14px; color: var(--muted); }
+.dg select { min-height: 44px; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--surface); font: inherit; }

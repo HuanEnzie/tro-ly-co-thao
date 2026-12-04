@@ -6,6 +6,7 @@ export const ROUTES = [
   { id: 'soat', path: '/soat', label: 'Soát & sửa', short: 'Soát' },
   { id: 'soan', path: '/soan', label: 'Soạn thảo', short: 'Soạn' },
   { id: 'slide', path: '/slide', label: 'Slide', short: 'Slide' },
+  { id: 'danh-gia', path: '/danh-gia', label: 'Đánh giá trẻ', short: 'Đánh giá' },
   { id: 'thu-vien', path: '/thu-vien', label: 'Thư viện', short: 'Thư viện' },
   { id: 'chuong-trinh', path: '/chuong-trinh', label: 'Chương trình', short: 'Chương trình' },
 ] as const;

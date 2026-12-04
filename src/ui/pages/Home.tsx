@@ -50,6 +50,10 @@ export default function Home() {
           <strong>Làm slide bài giảng</strong>
           <span>Chọn hoạt động, máy gợi ý dàn slide, cô sửa chữ và chọn hình rồi tải về.</span>
         </a>
+        <a className="tile" href={href('danh-gia')}>
+          <strong>Bảng đánh giá trẻ</strong>
+          <span>Bảng đánh giá cuối chủ đề và bảng bổ sung trẻ chưa đạt, lấy từ file Chuẩn của tổ.</span>
+        </a>
       </div>
 
       {items.length > 0 && (
