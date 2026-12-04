@@ -12,7 +12,9 @@ export async function excel(): Promise<typeof ExcelJSNs> {
 export async function openXlsx(buf: ArrayBuffer): Promise<Workbook> {
   const X = await excel();
   const wb = new X.Workbook();
-  await wb.xlsx.load(buf);
+  try { await wb.xlsx.load(buf); } catch {
+    throw new Error('Không mở được file này. Cô chọn file Excel dạng .xlsx (nếu là .xls cũ thì mở bằng Excel rồi “Lưu thành” .xlsx).');
+  }
   return wb;
 }
 
