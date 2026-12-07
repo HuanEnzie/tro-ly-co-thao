@@ -27,16 +27,24 @@ let cache: { id: string; d: KhgdData; ct: ChiTiet } | null = null;
 
 /** file Chuẩn mới nhất trong kho → dữ liệu năm học + phần lịch / mục tiêu chi tiết */
 async function chuan(): Promise<{ d: KhgdData; ct: ChiTiet; ten: string }> {
-  const f = (await tatCaTaiLieu()).filter(t => t.kieu === 'khgd' && t.loai === 'xlsx').sort((a, b) => b.ngay - a.ngay)[0];
-  if (!f) throw new Error('Kho chưa có file Chuẩn KHGD của tổ (file Excel "Chuẩn-5T.KHGD…"). Cô thả file đó vào trang "Tài liệu" hoặc trang "Đánh giá trẻ" một lần.');
-  if (cache?.id !== f.id) {
-    const { docChiTiet } = await import('../../khgd/chi-tiet');
-    const ct = await docChiTiet(f.data);
-    let d = load<KhgdData>(K_DATA);
-    if (!d || d.tenFile !== f.ten) { const { parseKhgd } = await import('../../khgd/parse'); d = await parseKhgd(f.data, f.ten); save(K_DATA, d); }
-    cache = { id: f.id, d, ct };
+  // mọi file Excel KHGD trong kho; file tên có "Chuẩn" trước, rồi file mới nhất; file nào đọc lỗi thì thử file sau
+  const ds = (await tatCaTaiLieu()).filter(t => t.loai === 'xlsx' && (t.kieu === 'khgd' || /KHGD|chu[aẩ]n/i.test(t.ten)))
+    .sort((a, b) => Number(/chu[aẩ]n/i.test(b.ten)) - Number(/chu[aẩ]n/i.test(a.ten)) || b.ngay - a.ngay);
+  if (!ds.length) throw new Error('Trợ lý trên máy này chưa có file Chuẩn KHGD của tổ (file Excel "Chuẩn-5T.KHGD…"), nên chưa dựng được chương trình cho tuần này. Cô bấm nút đính kèm và gửi file đó một lần (hoặc thả vào trang "Tài liệu"); file lưu trong trình duyệt nên mỗi máy/trình duyệt cần nạp một lần.');
+  if (cache && ds.some(f => f.id === cache!.id)) { const f = ds.find(x => x.id === cache!.id)!; return { d: cache.d, ct: cache.ct, ten: f.ten }; }
+  let loi = '';
+  for (const f of ds) {
+    try {
+      const { docChiTiet } = await import('../../khgd/chi-tiet');
+      const ct = await docChiTiet(f.data);
+      if (!ct.tuan.length) throw new Error('không thấy bảng "Dự kiến kế hoạch chủ đề"');
+      let d = load<KhgdData>(K_DATA);
+      if (!d || d.tenFile !== f.ten) { const { parseKhgd } = await import('../../khgd/parse'); d = await parseKhgd(f.data, f.ten); save(K_DATA, d); }
+      cache = { id: f.id, d, ct };
+      return { d, ct, ten: f.ten };
+    } catch (e) { loi ||= `${f.ten}: ${(e as Error).message}`; }
   }
-  return { d: cache.d, ct: cache.ct, ten: f.ten };
+  throw new Error(`Không đọc được file Chuẩn KHGD trong kho (${loi}). Cô gửi lại đúng file "Chuẩn-5T.KHGD…" giúp em.`);
 }
 
 const TEN = String.raw`(\p{Lu}\p{Ll}+(?:[ \t]+\p{Lu}\p{Ll}+){1,4})(?!\p{L})`;

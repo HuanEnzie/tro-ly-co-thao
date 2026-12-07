@@ -83,7 +83,8 @@ async function chuongTrinh(a: Args, ctx: ToolCtx): Promise<Out> {
   const tu = num(a.tuan);
   let p = ctx.program, nguon = 'chương trình đang nạp';
   if (!isNaN(tu) && !p.weeks.some(w => w.tuan === tu)) {
-    try { const r = await chuongTrinhTuan(tu, ctx); p = r.p; nguon = r.nguon; } catch { /* để báo lỗi bên dưới */ }
+    // báo đúng lý do (thường là kho chưa có file Chuẩn), không báo chung chung "chương trình đang nạp không có tuần"
+    try { const r = await chuongTrinhTuan(tu, ctx); p = r.p; nguon = r.nguon; } catch (e) { return { loi: (e as Error).message, trang: { id: 'thu-vien', ten: 'Tài liệu' } }; }
   }
   if (isNaN(tu)) return { chu_de: p.chuDe, cac_tuan: p.weeks.map(w => ({ tuan: w.tuan, nhanh: w.nhanh, thoi_gian: w.khoang.replace(/[()]/g, '').trim() })) };
   const w = p.weeks.find(x => x.tuan === tu);
