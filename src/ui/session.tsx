@@ -3,6 +3,7 @@ import { guardAi, parseAiJson } from '../ai/guard';
 import { userMessage } from '../ai/prompt';
 import { checkFile, checkMany, countLevels, dedupe, readProgram, sortIssues } from '../engine/checker';
 import { alignIssues, ChainOptions, runFixChain } from './fixchain';
+import { luuNeuMoi } from '../kho/db';
 import { Program } from '../engine/types';
 import bundled from '../data/chuong-trinh.json';
 import { Item, Quota } from './types';
@@ -98,6 +99,7 @@ export function SessionProvider({ children, onFilesAdded }: { children: ReactNod
         const hash = await sha(f.data);
         const cached = load<Item['ai']>(AI_CACHE + hash);
         fresh.push({ id: `${hash}-${Date.now()}-${Math.random()}`, name: f.name, data: f.data, hash, report, ai: cached ?? undefined });
+        luuNeuMoi(f.name, f.data, 'tai-len').catch(() => undefined); // giữ một bản trong kho tài liệu
       }
       if (fresh.length) { setItems(prev => relink([...prev, ...fresh])); setActiveId(fresh[0].id); onFilesAdded?.(); }
     } finally { setBusy(false); }
@@ -149,6 +151,7 @@ export function SessionProvider({ children, onFilesAdded }: { children: ReactNod
     const url = URL.createObjectURL(new Blob([data as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
     const name = it.name.replace(/\.docx$/i, ' (đã sửa).docx');
     setItems(prev => prev.map(x => (x.id === it.id ? { ...x, fixed: { url, name, changes, align, fill } } : x)));
+    luuNeuMoi(name, data as Uint8Array, 'soat').catch(() => undefined);
     const a = document.createElement('a');
     a.href = url; a.download = name; a.click();
   }, []);

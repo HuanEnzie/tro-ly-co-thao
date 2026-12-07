@@ -54,7 +54,7 @@ export async function callGemini(req: {
         signal: ctrl.signal,
       });
     } catch (e) {
-      lastError = `Không gọi được Gemini (${(e as Error).name}).`;
+      lastError = `Không gọi được Gemini (${(e as Error).name}${(e as { cause?: { code?: string } }).cause?.code ? ` ${(e as { cause?: { code?: string } }).cause!.code}` : ""}).`;
       continue;
     } finally {
       clearTimeout(timer);
@@ -77,6 +77,81 @@ export async function callGemini(req: {
       };
     }
     lastError = data?.error?.message ?? `Gemini lỗi ${res.status}.`;
+    if (![400, 404, 429, 500, 502, 503, 504].includes(res.status)) break;
+  }
+  throw new ApiError(502, /quota|exhausted|429/i.test(lastError) ? 'Gemini đang hết hạn mức (key miễn phí), thử lại sau.' : lastError);
+}
+
+// ---------------------------------------------------------------------------
+// Chat có công cụ (function calling) cho trợ lý.
+// Máy chủ chỉ chạy MỘT lượt của model; trình duyệt tự chạy công cụ (dữ liệu nằm ở máy cô) rồi gửi kết quả lên lượt sau.
+// Các phần (parts) model trả về được gửi lại nguyên vẹn để giữ thoughtSignature của Gemini 3.
+
+export interface ChatPart {
+  text?: string;
+  thought?: boolean;
+  thoughtSignature?: string;
+  functionCall?: { name: string; args?: Record<string, unknown> };
+  functionResponse?: { name: string; response: Record<string, unknown> };
+}
+export interface ChatContent { role: 'user' | 'model'; parts: ChatPart[] }
+export interface ChatResult { parts: ChatPart[]; model: string; finish?: string; tokensIn: number; tokensOut: number }
+
+export async function callGeminiChat(req: {
+  system: string;
+  contents: ChatContent[];
+  functions: Record<string, unknown>[];
+  timeoutMs?: number;
+}): Promise<ChatResult> {
+  const key = keyOf();
+  if (!key) throw new ApiError(503, 'Máy chủ chưa có key Gemini (GEMINI_API_KEY).');
+  const list = models();
+  let lastError = 'Gemini không trả lời.';
+  for (let k = 0; k < list.length; k++) {
+    const i = (preferred + k) % list.length;
+    const model = list[i];
+    const thinking = model.startsWith('gemini-2.5') ? { thinkingBudget: 1024 } : { thinkingLevel: 'low' };
+    const body = {
+      systemInstruction: { parts: [{ text: req.system }] },
+      contents: req.contents,
+      tools: [{ functionDeclarations: req.functions }],
+      generationConfig: { temperature: 0.4, maxOutputTokens: 8192, thinkingConfig: thinking },
+    };
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), req.timeoutMs ?? 90_000);
+    let res: Response;
+    try {
+      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify(body),
+        signal: ctrl.signal,
+      });
+    } catch (e) {
+      lastError = `Không gọi được Gemini (${(e as Error).name}${(e as { cause?: { code?: string } }).cause?.code ? ` ${(e as { cause?: { code?: string } }).cause!.code}` : ""}).`;
+      continue;
+    } finally {
+      clearTimeout(timer);
+    }
+    const data = (await res.json().catch(() => null)) as {
+      candidates?: { content?: { parts?: ChatPart[] }; finishReason?: string }[];
+      usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
+      error?: { message?: string };
+    } | null;
+    if (res.ok && data?.candidates?.length) {
+      preferred = i;
+      const c = data.candidates[0];
+      const u = data.usageMetadata ?? {};
+      return {
+        parts: (c.content?.parts ?? []).filter(p => !p.thought || p.thoughtSignature),
+        model,
+        finish: c.finishReason,
+        tokensIn: u.promptTokenCount ?? 0,
+        tokensOut: (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0),
+      };
+    }
+    lastError = data?.error?.message ?? `Gemini lỗi ${res.status}.`;
+    // lỗi do chính hội thoại (400) thì đổi model cũng không khỏi, trừ khi model không hỗ trợ
     if (![400, 404, 429, 500, 502, 503, 504].includes(res.status)) break;
   }
   throw new ApiError(502, /quota|exhausted|429/i.test(lastError) ? 'Gemini đang hết hạn mức (key miễn phí), thử lại sau.' : lastError);

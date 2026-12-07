@@ -13,8 +13,9 @@ export default function Shell({ route, children, badge }: { route: RouteId; chil
     <div className="shell">
       <aside className="side">
         <div className="brand">
-          <strong>Trợ lý giáo án</strong>
-          <span>Lớp 5T1 · MN Võ Cường</span>
+          <img className="brand-av" src={`${import.meta.env.BASE_URL}img/tro-ly-avatar-96.webp`} alt="" width={44} height={44} />
+          <span className="brand-t"><strong>Trợ lý giáo án</strong>
+          <span>Lớp 5T1 · MN Võ Cường</span></span>
         </div>
         <nav aria-label="Các mục chính">
           {ROUTES.map(r => (

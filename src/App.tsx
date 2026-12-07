@@ -1,12 +1,16 @@
-import { useMemo } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { countLevels } from './engine/checker';
 import Review from './ui/pages/Review';
-import { Compose, Library, ProgramPage, Slides } from './ui/pages/Stubs';
+import { Compose, ProgramPage, Slides } from './ui/pages/Stubs';
 import Home from './ui/pages/Home';
 import DanhGia from './ui/pages/DanhGia';
 import { go, useRoute } from './ui/router';
 import { SessionProvider, useSession } from './ui/session';
 import Shell from './ui/Shell';
+
+const TroLy = lazy(() => import('./ui/pages/TroLy'));
+const Kho = lazy(() => import('./ui/pages/KhoPage'));
+const cho = <p className="note">Đang mở…</p>;
 
 function Routes() {
   const route = useRoute();
@@ -20,7 +24,8 @@ function Routes() {
       {route === 'soan' && <Compose />}
       {route === 'slide' && <Slides />}
       {route === 'danh-gia' && <DanhGia />}
-      {route === 'thu-vien' && <Library />}
+      {route === 'tro-ly' && <Suspense fallback={cho}><TroLy /></Suspense>}
+      {route === 'thu-vien' && <Suspense fallback={cho}><Kho /></Suspense>}
       {route === 'chuong-trinh' && <ProgramPage />}
     </Shell>
   );

@@ -2,6 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KetQuaCd } from '../../danhgia/bo-sung';
 import { fmtNgay, KhgdData, LINH_VUC_TEN } from '../../khgd/types';
 import { load, save } from '../storage';
+import { luuNeuMoi, luuTaiLieu } from '../../kho/db';
+
+/** lưu một bản vào kho tài liệu (lỗi lưu không làm hỏng việc tải về) */
+const vaoKho = (p: Promise<unknown>) => { p.catch(() => undefined); };
 
 const K_DATA = 'tlct.khgd';
 const K_TRE = 'tlct.dsTre';
@@ -52,8 +56,10 @@ export default function DanhGia() {
     setErr(''); setBusy('chuan');
     try {
       const { parseKhgd } = await import('../../khgd/parse');
-      const d = await parseKhgd(await readBuf(f), f.name);
+      const buf = await readBuf(f);
+      const d = await parseKhgd(buf, f.name);
       save(K_DATA, d); setData(d);
+      vaoKho(luuNeuMoi(f.name, buf, 'tai-len'));
     } catch (e) { setErr((e as Error).message); } finally { setBusy(''); }
   }
 
@@ -132,8 +138,9 @@ function CuoiCd({ data, tre, setTre, setErr }: { data: KhgdData; tre: string[]; 
     setErr(''); setBusy(true);
     try {
       const m = await import('../../danhgia/cuoi-cd');
-      const buf = await m.buildCuoiCd(data, c.so, tre);
-      setDone(download(asBuf(buf), m.tenFileCuoiCd(c)));
+      const buf = asBuf(await m.buildCuoiCd(data, c.so, tre));
+      setDone(download(buf, m.tenFileCuoiCd(c)));
+      vaoKho(luuTaiLieu(m.tenFileCuoiCd(c), buf, 'danh-gia'));
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   }
 
@@ -189,7 +196,9 @@ function BoSung({ tre, cfg, setCfg, setErr }: { tre: string[]; cfg: Cfg; setCfg:
     setErr(''); setBusy('doc'); setDone(null);
     try {
       const m = await import('../../danhgia/bo-sung');
-      let k = await m.readKetQua(await readBuf(f));
+      const raw = await readBuf(f);
+      let k = await m.readKetQua(raw);
+      vaoKho(luuNeuMoi(f.name, raw, 'tai-len'));
       if (tre.length) k = m.doiTenDu(k, tre);
       setKq(k); setTen(f.name); setCd(m.chuaDat(k)); setThoiDiem(m.thoiDiemMacDinh(k));
     } catch (e) { setKq(null); setCd(null); setErr((e as Error).message); } finally { setBusy(''); }
@@ -199,8 +208,9 @@ function BoSung({ tre, cfg, setCfg, setErr }: { tre: string[]; cfg: Cfg; setCfg:
     setErr(''); setBusy('tai');
     try {
       const m = await import('../../danhgia/bo-sung');
-      const buf = await m.buildBoSung(kq, { ...cfg, thoiDiem });
-      setDone(download(asBuf(buf), m.tenFileBoSung(kq)));
+      const buf = asBuf(await m.buildBoSung(kq, { ...cfg, thoiDiem }));
+      setDone(download(buf, m.tenFileBoSung(kq)));
+      vaoKho(luuTaiLieu(m.tenFileBoSung(kq), buf, 'danh-gia'));
     } catch (e) { setErr((e as Error).message); } finally { setBusy(''); }
   }
   const set = (k: keyof Cfg) => (e: React.ChangeEvent<HTMLInputElement>) => setCfg({ ...cfg, [k]: e.target.value });

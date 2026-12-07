@@ -3,6 +3,7 @@ import { KIND_LABEL } from '../../engine/types';
 import { href } from '../router';
 import { useSession } from '../session';
 import { itemCounts } from './ThisWeek';
+import Ask from '../Ask';
 
 const THU_TEN: Record<number, string> = { 2: 'Thứ hai', 3: 'Thứ ba', 4: 'Thứ tư', 5: 'Thứ năm', 6: 'Thứ sáu' };
 const first = (s: string) => s.split('\n').map(x => x.replace(/^\s*-\s*/, '').trim()).filter(Boolean)[0] ?? '—';
@@ -19,6 +20,8 @@ export default function Home() {
         <h1>Cô muốn làm gì?</h1>
         <p className="sub">Trợ lý soạn và soát giáo án lớp 5T1. File chỉ xử lý trong trình duyệt của cô.</p>
       </header>
+
+      <Ask placeholder="Nhờ trợ lý AI: soạn bài, viết kế hoạch, làm bảng đánh giá…" chips={[week ? `Soạn kế hoạch ngày tuần ${week}` : 'Soạn kế hoạch ngày tuần này', 'Tạo bảng đánh giá cuối chủ đề đang học', 'Viết kế hoạch giáo dục chủ đề tiếp theo']} />
 
       <section
         className={`bigdrop ${drag ? 'over' : ''}`}

@@ -1,0 +1,208 @@
+/**
+ * Chạy công cụ của trợ lý NGAY TRONG TRÌNH DUYỆT (dữ liệu của cô không gửi lên máy chủ, chỉ gửi kết quả gọn cho AI).
+ * Mỗi công cụ trả một object nhỏ; file tạo ra được lưu thành bản mới trong kho và trả { file: { id, ten } }.
+ * Không bao giờ trả danh sách tên trẻ cho AI.
+ */
+import type { Program } from '../engine/types';
+import type { KhgdData } from '../khgd/types';
+import { fmtNgay, LINH_VUC_TEN } from '../khgd/types';
+import { khop, KIEU_TEN, layTaiLieu, luuTaiLieu, tatCaTaiLieu } from '../kho/db';
+import { load } from '../ui/storage';
+import type { ToolName } from './spec';
+import { goiSoanBai } from './api';
+
+export interface ToolCtx {
+  program: Program;
+  passcode: string;
+  /** báo tiến độ (vd "Đang soạn Thứ ba…") */
+  onStatus?: (s: string) => void;
+}
+type Args = Record<string, unknown>;
+type Out = Record<string, unknown>;
+
+const K_DATA = 'tlct.khgd', K_TRE = 'tlct.dsTre', K_CFG = 'tlct.dgCfg';
+const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? +v : NaN);
+const str = (v: unknown) => (typeof v === 'string' ? v : '');
+const ngay = (ms: number) => new Date(ms).toLocaleDateString('vi-VN');
+const PAGE = 15_000;
+
+function khgd(): KhgdData {
+  const d = load<KhgdData>(K_DATA);
+  if (!d) throw new Error('Chưa nạp file Chuẩn KHGD của tổ. Cô vào trang "Đánh giá trẻ", thả file Chuẩn-5T.KHGD… vào ô đầu trang (chỉ cần làm một lần).');
+  return d;
+}
+
+async function tim(a: Args): Promise<Out> {
+  const q = str(a.tu_khoa);
+  const all = await tatCaTaiLieu();
+  const hits = all.map(t => ({ t, d: khop(t, q) })).filter(x => x.d > 0).sort((x, y) => y.d - x.d || y.t.ngay - x.t.ngay).slice(0, 20);
+  return {
+    tong_trong_kho: all.length,
+    ket_qua: hits.map(({ t }) => ({ id: t.id, ten: t.ten, loai: KIEU_TEN[t.kieu] ?? t.kieu, tuan: t.tuan, ngay_luu: ngay(t.ngay), so_ky_tu: t.text.length })),
+  };
+}
+
+async function doc(a: Args): Promise<Out> {
+  const t = await layTaiLieu(str(a.id));
+  if (!t) throw new Error('Không có tài liệu này trong kho (id sai). Dùng tim_tai_lieu để lấy id.');
+  if (t.kieu.startsWith('danh-gia')) {
+    return { ten: t.ten, ghi_chu: 'Bảng đánh giá có tên trẻ nên trợ lý không đọc chi tiết. Muốn làm bảng bổ sung thì dùng tao_bang_bo_sung với id này.' };
+  }
+  if (!t.text) return { ten: t.ten, ghi_chu: t.loai === 'pdf' ? 'File PDF: trợ lý chưa đọc được chữ trong PDF.' : 'Không đọc được chữ trong file này.' };
+  const from = Math.max(0, num(a.tu_ky_tu) || 0);
+  const part = t.text.slice(from, from + PAGE);
+  return { ten: t.ten, loai: KIEU_TEN[t.kieu] ?? t.kieu, tong_ky_tu: t.text.length, tu_ky_tu: from, con_tiep: from + PAGE < t.text.length ? from + PAGE : null, noi_dung: part };
+}
+
+function keHoachNam(a: Args): Out {
+  const d = khgd();
+  const cd = num(a.chu_de), tu = num(a.tuan);
+  const tomCd = (c: KhgdData['chuDe'][number]) => ({ so: c.so, ten: c.ten, tuan: `${c.tuanTu}–${c.tuanDen}`, so_tuan: c.soTuan, thoi_gian: `${fmtNgay(c.tu)} – ${fmtNgay(c.den)}` });
+  const deTai = (t: KhgdData['tuan'][number]) => ({ tuan: t.tuan, thu_2: t.thu[2], thu_3: t.thu[3], thu_4: t.thu[4], thu_5: t.thu[5], thu_6: t.thu[6] });
+  if (!isNaN(tu)) {
+    const t = d.tuan.find(x => x.tuan === tu);
+    if (!t) return { loi: `Không có tuần ${tu} trong kế hoạch năm (có tuần ${d.tuan[0]?.tuan}–${d.tuan[d.tuan.length - 1]?.tuan}).` };
+    const c = d.chuDe.find(x => x.so === t.chuDe);
+    return { chu_de: c ? tomCd(c) : t.chuDe, de_tai_gio_hoc_buoi_sang: deTai(t) };
+  }
+  if (!isNaN(cd)) {
+    const c = d.chuDe.find(x => x.so === cd);
+    if (!c) return { loi: `Không có chủ đề ${cd}.`, cac_chu_de: d.chuDe.map(tomCd) };
+    return {
+      chu_de: tomCd(c),
+      cac_tuan: d.tuan.filter(t => t.chuDe === cd).map(deTai),
+      noi_dung_danh_gia: c.nd.map(n => ({ nd: n, cau: d.nd[n]?.ten ?? '(không thấy câu ND)', linh_vuc: d.nd[n]?.linhVuc ? LINH_VUC_TEN[d.nd[n].linhVuc!] : '' })),
+      lech_trong_file_chuan: d.lech.filter(l => c.nd.some(n => new RegExp(`ND\\s*${n}\\b`).test(l.chiTiet))).map(l => l.chiTiet),
+    };
+  }
+  return { file_chuan: d.tenFile, nam_hoc: d.namHoc, cac_chu_de: d.chuDe.map(tomCd), so_lech_can_xem: d.lech.length };
+}
+
+function chuongTrinh(a: Args, ctx: ToolCtx): Out {
+  const p = ctx.program, tu = num(a.tuan);
+  if (isNaN(tu)) return { chu_de: p.chuDe, cac_tuan: p.weeks.map(w => ({ tuan: w.tuan, nhanh: w.nhanh, thoi_gian: w.khoang.replace(/[()]/g, '').trim() })) };
+  const w = p.weeks.find(x => x.tuan === tu);
+  if (!w) return { loi: `Chương trình đang nạp (${p.chuDe}) không có tuần ${tu}; chỉ có tuần ${p.weeks.map(x => x.tuan).join(', ')}. Cô nạp chương trình chủ đề mới ở trang "Chương trình".` };
+  return { chu_de: p.chuDe, tuan: w.tuan, nhanh: w.nhanh, thoi_gian: w.khoang.replace(/[()]/g, '').trim(), cac_ngay: Object.fromEntries(Object.entries(w.days).map(([k, v]) => [`thu_${k}`, v])) };
+}
+
+async function soat(a: Args, ctx: ToolCtx): Promise<Out> {
+  const t = await layTaiLieu(str(a.id));
+  if (!t) throw new Error('Không có tài liệu này trong kho.');
+  if (t.loai !== 'docx') return { loi: 'Chỉ soát được file Word (.docx).' };
+  const { checkFile } = await import('../engine/checker');
+  const r = await checkFile(t.ten, t.data, ctx.program);
+  return {
+    ten: t.ten,
+    loai: KIEU_TEN[r.parsed.kind] ?? r.parsed.kind,
+    so_loi: { nang: r.counts.nang, can_xem: r.counts.xem, chinh_ta: r.counts['chinh-ta'] },
+    loi_chinh: r.issues.slice(0, 25).map(i => ({ muc: i.level, cho: i.where, loi: i.message, chu_goc: i.found, sua: i.fix })),
+    goi_y: 'Muốn sửa tự động: mở trang "Soát & sửa" và nạp file này, bấm tải bản đã sửa.',
+  };
+}
+
+async function soan(a: Args, ctx: ToolCtx): Promise<Out> {
+  const loai = str(a.loai) === 'kh-tuan' ? 'kh-tuan' : 'kh-ngay';
+  const tuan = num(a.tuan);
+  const p = ctx.program;
+  if (!p.weeks.some(w => w.tuan === tuan)) {
+    return { loi: `Chương trình đang nạp (${p.chuDe}) không có tuần ${tuan}; có tuần ${p.weeks.map(w => w.tuan).join(', ')}. Cô nạp file chương trình chủ đề có tuần này ở trang "Chương trình".` };
+  }
+  const docs = (await tatCaTaiLieu()).filter(t => t.loai === 'docx');
+  const cung = docs.filter(t => t.kieu === loai).sort((x, y) => Math.abs((x.tuan ?? 0) - (tuan - 1)) - Math.abs((y.tuan ?? 0) - (tuan - 1)) || y.ngay - x.ngay);
+  const mau = cung[0];
+  if (!mau) return { loi: `Kho chưa có ${loai === 'kh-ngay' ? 'kế hoạch ngày' : 'kế hoạch tuần'} nào để làm mẫu. Cô tải lên bản đã duyệt của tuần trước (nút đính kèm hoặc trang "Tài liệu").` };
+  const thamKhao = docs.filter(t => t.kieu === 'kh-ngay' && t.id !== mau.id).slice(0, 20);
+  const thu = Array.isArray(a.thu) ? (a.thu as unknown[]).map(num).filter(x => x >= 2 && x <= 6) as (2 | 3 | 4 | 5 | 6)[] : [];
+  const dungAi = a.dung_ai !== false;
+  const { compose } = await import('../compose/compose');
+  let dem = 0;
+  const r = await compose(
+    { tuan, loai, ngay: loai === 'kh-ngay' && thu.length ? thu : undefined, mau: mau.data, thamKhao: [mau, ...thamKhao].filter(t => t.kieu === 'kh-ngay').map(t => t.data) },
+    p,
+    {
+      tenThamKhao: [mau, ...thamKhao].filter(t => t.kieu === 'kh-ngay').map(t => t.ten),
+      generate: dungAi ? async req => { ctx.onStatus?.(`AI đang soạn hoạt động ${++dem}…`); return goiSoanBai(req.user, ctx.passcode); } : undefined,
+    },
+  );
+  const ten = `KH ${loai === 'kh-ngay' ? 'ngày' : 'tuần'} tuần ${tuan}${thu.length && loai === 'kh-ngay' ? ` (thứ ${thu.join(', ')})` : ''} - máy soạn.docx`;
+  const f = await luuTaiLieu(ten, r.docx, 'soan');
+  return {
+    file: { id: f.id, ten: f.ten },
+    file_mau: mau.ten,
+    nguon_cac_buoi: { chep_giao_an_cu: r.nguon['tham-khao'], ai_soan: r.nguon.ai, khung_de_co_dien: r.nguon.khung },
+    can_co_quyet: r.canQuyet.slice(0, 30),
+  };
+}
+
+async function bangDanhGia(a: Args): Promise<Out> {
+  const d = khgd();
+  const c = d.chuDe.find(x => x.so === num(a.chu_de));
+  if (!c) return { loi: `Không có chủ đề ${a.chu_de}. Các chủ đề: ${d.chuDe.map(x => `${x.so}. ${x.ten}`).join('; ')}` };
+  const tre = load<string[]>(K_TRE) ?? [];
+  if (!tre.length) return { loi: 'Chưa có danh sách trẻ. Cô vào trang "Đánh giá trẻ", dán danh sách lớp (30 cháu) vào ô danh sách một lần, máy sẽ nhớ.' };
+  const m = await import('../danhgia/cuoi-cd');
+  const buf = await m.buildCuoiCd(d, c.so, tre);
+  const f = await luuTaiLieu(m.tenFileCuoiCd(c), buf, 'danh-gia');
+  return { file: { id: f.id, ten: f.ten }, chu_de: c.ten, so_tre: tre.length, so_nd: c.nd.length, ghi_chu: 'Ô kết quả để trống, cô đánh x (đạt) hoặc 0 (chưa đạt).' };
+}
+
+async function bangBoSung(a: Args): Promise<Out> {
+  const t = await layTaiLieu(str(a.id));
+  if (!t) throw new Error('Không có tài liệu này trong kho.');
+  if (t.loai !== 'xlsx') return { loi: 'Cần file Excel (.xlsx) bảng đánh giá cuối chủ đề đã đánh x / 0.' };
+  const m = await import('../danhgia/bo-sung');
+  let kq = await m.readKetQua(t.data);
+  const ds = load<string[]>(K_TRE) ?? [];
+  if (ds.length) kq = m.doiTenDu(kq, ds);
+  const cd = m.chuaDat(kq);
+  if (!cd.tre.length) return { chu_de: kq.tenCd, ket_qua: 'Không có cháu nào chưa đạt, không cần bảng bổ sung.', so_tre_chua_danh: cd.trong };
+  const cfg = { lop: 'LỚP 5- 6 TUỔI SỐ 1 - TRƯỜNG CHÍNH', nguoiThucHien: '', phoHieuTruong: '', ...(load<Record<string, string>>(K_CFG) ?? {}) };
+  const buf = await m.buildBoSung(kq, { lop: cfg.lop, nguoiThucHien: cfg.nguoiThucHien, phoHieuTruong: cfg.phoHieuTruong, thoiDiem: m.thoiDiemMacDinh(kq) });
+  const f = await luuTaiLieu(m.tenFileBoSung(kq), buf, 'danh-gia');
+  return { file: { id: f.id, ten: f.ten }, chu_de: kq.tenCd, so_tre_chua_dat: cd.tre.length, cac_nd_co_tre_chua_dat: cd.nd.map(n => `ND ${n.so}`), so_tre_chua_danh: cd.trong };
+}
+
+async function vanBan(a: Args): Promise<Out> {
+  const noiDung = str(a.noi_dung);
+  if (!noiDung.trim()) return { loi: 'Nội dung trống.' };
+  const ten = `${str(a.ten).replace(/\.docx$/i, '').replace(/[\\/:*?"<>|]/g, '').trim() || 'Văn bản'}.docx`;
+  const { taoVanBan } = await import('../kho/van-ban');
+  const f = await luuTaiLieu(ten, await taoVanBan(noiDung), 'tro-ly');
+  return { file: { id: f.id, ten: f.ten }, so_ky_tu: noiDung.length };
+}
+
+const RUN: Record<ToolName, (a: Args, ctx: ToolCtx) => Promise<Out> | Out> = {
+  tim_tai_lieu: tim,
+  doc_tai_lieu: doc,
+  tra_ke_hoach_nam: keHoachNam,
+  tra_chuong_trinh: chuongTrinh,
+  soat_giao_an: soat,
+  soan_ke_hoach: soan,
+  tao_bang_danh_gia: bangDanhGia,
+  tao_bang_bo_sung: bangBoSung,
+  tao_van_ban: vanBan,
+};
+
+export async function chayCongCu(name: string, args: Args, ctx: ToolCtx): Promise<Out> {
+  const fn = RUN[name as ToolName];
+  if (!fn) return { loi: `Không có công cụ ${name}.` };
+  try { return await fn(args ?? {}, ctx); } catch (e) { return { loi: (e as Error).message || 'Lỗi không rõ.' }; }
+}
+
+/** nhãn ngắn hiện trên bước công cụ */
+export function nhanCongCu(name: string, args: Args = {}): string {
+  switch (name) {
+    case 'tim_tai_lieu': return args.tu_khoa ? `Tìm tài liệu “${args.tu_khoa}”` : 'Xem tài liệu trong kho';
+    case 'doc_tai_lieu': return 'Đọc tài liệu';
+    case 'tra_ke_hoach_nam': return args.tuan ? `Tra kế hoạch năm · tuần ${args.tuan}` : args.chu_de ? `Tra kế hoạch năm · chủ đề ${args.chu_de}` : 'Tra kế hoạch năm học';
+    case 'tra_chuong_trinh': return args.tuan ? `Tra chương trình tuần ${args.tuan}` : 'Tra chương trình';
+    case 'soat_giao_an': return 'Soát giáo án';
+    case 'soan_ke_hoach': return `Soạn ${args.loai === 'kh-tuan' ? 'KH tuần' : 'KH ngày'} tuần ${args.tuan ?? '?'}`;
+    case 'tao_bang_danh_gia': return `Tạo bảng đánh giá chủ đề ${args.chu_de ?? '?'}`;
+    case 'tao_bang_bo_sung': return 'Tạo bảng đánh giá bổ sung';
+    case 'tao_van_ban': return `Viết văn bản “${args.ten ?? ''}”`;
+    default: return name;
+  }
+}
+

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { ComposeResult, LoaiKH, Thu } from '../../compose/types';
 import { KIND_LABEL } from '../../engine/types';
 import { go } from '../router';
+import Ask from '../Ask';
 import { useSession } from '../session';
 import type { PageProps } from '../slots';
 
@@ -72,6 +73,12 @@ export default function ComposePage({ program, week, items }: PageProps) {
         <h1>Soạn thảo</h1>
         <p className="sub">Máy soạn khung kế hoạch theo chương trình. Hoạt động trùng đề tài với giáo án cũ thì chép nguyên văn; chỗ còn lại là khung để cô điền (tô vàng).</p>
       </header>
+
+      <section className="card">
+        <h2>Soạn cùng trợ lý AI</h2>
+        <p className="note">Nói việc cần soạn, trợ lý tự lấy chương trình, file mẫu và giáo án cũ trong Kho tài liệu, AI viết phần còn thiếu. Hoặc dùng mẫu soạn từng bước bên dưới.</p>
+        <Ask placeholder="Ví dụ: soạn KH ngày thứ 3, thứ 4 tuần 12" chips={[`Soạn kế hoạch ngày tuần ${tuan}`, `Soạn kế hoạch tuần ${tuan}`, 'Viết kế hoạch giáo dục chủ đề tiếp theo', 'Viết chương trình học tháng này']} />
+      </section>
 
       <section className="card">
         <h2>1. Soạn gì</h2>
