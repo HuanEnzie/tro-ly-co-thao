@@ -8,7 +8,7 @@ import type { KhgdData } from '../khgd/types';
 import { fmtNgay, LINH_VUC_TEN } from '../khgd/types';
 import { khop, KIEU_TEN, layTaiLieu, luuTaiLieu, tatCaTaiLieu } from '../kho/db';
 import { load } from '../ui/storage';
-import type { ToolName } from './spec';
+import { QUY_DINH_TO, TRANG, type ToolName } from './spec';
 import { goiSoanBai } from './api';
 
 export interface ToolCtx {
@@ -172,37 +172,45 @@ async function vanBan(a: Args): Promise<Out> {
   return { file: { id: f.id, ten: f.ten }, so_ky_tu: noiDung.length };
 }
 
-const RUN: Record<ToolName, (a: Args, ctx: ToolCtx) => Promise<Out> | Out> = {
-  tim_tai_lieu: tim,
-  doc_tai_lieu: doc,
-  tra_ke_hoach_nam: keHoachNam,
-  tra_chuong_trinh: chuongTrinh,
-  soat_giao_an: soat,
-  soan_ke_hoach: soan,
-  tao_bang_danh_gia: bangDanhGia,
-  tao_bang_bo_sung: bangBoSung,
-  tao_van_ban: vanBan,
-};
+function quyDinh(): Out { return { ...QUY_DINH_TO }; }
+
+function moTrang(a: Args): Out {
+  const id = str(a.trang) as keyof typeof TRANG;
+  if (!TRANG[id]) return { loi: `Không có trang "${a.trang}". Các trang: ${Object.keys(TRANG).join(', ')}` };
+  // không bao giờ tin đường link AI viết: chỉ trả id trang đã biết, giao diện tự dựng link
+  return { trang: { id, ten: TRANG[id] }, ly_do: str(a.ly_do) };
+}
+
+/**
+ * Bộ đăng ký engine: mỗi công cụ AI gọi được = { nhãn hiển thị, hàm chạy }.
+ * `satisfies` bắt buộc đủ engine cho mọi khai báo trong spec.ts (thiếu là lỗi biên dịch).
+ */
+export interface Engine { nhan: (a: Args) => string; chay: (a: Args, ctx: ToolCtx) => Promise<Out> | Out }
+
+export const ENGINES = {
+  tim_tai_lieu: { nhan: a => (a.tu_khoa ? `Tìm tài liệu “${a.tu_khoa}”` : 'Xem tài liệu trong kho'), chay: tim },
+  doc_tai_lieu: { nhan: () => 'Đọc tài liệu', chay: doc },
+  tra_ke_hoach_nam: { nhan: a => (a.tuan ? `Tra kế hoạch năm · tuần ${a.tuan}` : a.chu_de ? `Tra kế hoạch năm · chủ đề ${a.chu_de}` : 'Tra kế hoạch năm học'), chay: keHoachNam },
+  tra_chuong_trinh: { nhan: a => (a.tuan ? `Tra chương trình tuần ${a.tuan}` : 'Tra chương trình'), chay: chuongTrinh },
+  soat_giao_an: { nhan: () => 'Soát giáo án', chay: soat },
+  soan_ke_hoach: { nhan: a => `Soạn ${a.loai === 'kh-tuan' ? 'KH tuần' : 'KH ngày'} tuần ${a.tuan ?? '?'}`, chay: soan },
+  tao_bang_danh_gia: { nhan: a => `Tạo bảng đánh giá chủ đề ${a.chu_de ?? '?'}`, chay: bangDanhGia },
+  tao_bang_bo_sung: { nhan: () => 'Tạo bảng đánh giá bổ sung', chay: bangBoSung },
+  tao_van_ban: { nhan: a => `Viết văn bản “${a.ten ?? ''}”`, chay: vanBan },
+  soan_chuong_trinh_hoc: { nhan: a => `Soạn Chương trình học chủ đề ${a.chu_de ?? '?'}`, chay: async (a, ctx) => (await import('./engines/soan-chu-de')).soanChuongTrinhHoc(a, ctx) },
+  soan_khgd_chu_de: { nhan: a => `Soạn KHGD chủ đề ${a.chu_de ?? '?'}`, chay: async (a, ctx) => (await import('./engines/soan-chu-de')).soanKhgdChuDe(a, ctx) },
+  tra_quy_dinh_to: { nhan: () => 'Tra quy định của tổ', chay: quyDinh },
+  mo_trang: { nhan: a => `Mở trang ${TRANG[a.trang as keyof typeof TRANG] ?? ''}`, chay: moTrang },
+} satisfies Record<ToolName, Engine>;
 
 export async function chayCongCu(name: string, args: Args, ctx: ToolCtx): Promise<Out> {
-  const fn = RUN[name as ToolName];
-  if (!fn) return { loi: `Không có công cụ ${name}.` };
-  try { return await fn(args ?? {}, ctx); } catch (e) { return { loi: (e as Error).message || 'Lỗi không rõ.' }; }
+  const e = (ENGINES as Record<string, Engine>)[name];
+  if (!e) return { loi: `Không có công cụ ${name}.` };
+  try { return await e.chay(args ?? {}, ctx); } catch (err) { return { loi: (err as Error).message || 'Lỗi không rõ.' }; }
 }
 
 /** nhãn ngắn hiện trên bước công cụ */
 export function nhanCongCu(name: string, args: Args = {}): string {
-  switch (name) {
-    case 'tim_tai_lieu': return args.tu_khoa ? `Tìm tài liệu “${args.tu_khoa}”` : 'Xem tài liệu trong kho';
-    case 'doc_tai_lieu': return 'Đọc tài liệu';
-    case 'tra_ke_hoach_nam': return args.tuan ? `Tra kế hoạch năm · tuần ${args.tuan}` : args.chu_de ? `Tra kế hoạch năm · chủ đề ${args.chu_de}` : 'Tra kế hoạch năm học';
-    case 'tra_chuong_trinh': return args.tuan ? `Tra chương trình tuần ${args.tuan}` : 'Tra chương trình';
-    case 'soat_giao_an': return 'Soát giáo án';
-    case 'soan_ke_hoach': return `Soạn ${args.loai === 'kh-tuan' ? 'KH tuần' : 'KH ngày'} tuần ${args.tuan ?? '?'}`;
-    case 'tao_bang_danh_gia': return `Tạo bảng đánh giá chủ đề ${args.chu_de ?? '?'}`;
-    case 'tao_bang_bo_sung': return 'Tạo bảng đánh giá bổ sung';
-    case 'tao_van_ban': return `Viết văn bản “${args.ten ?? ''}”`;
-    default: return name;
-  }
+  const e = (ENGINES as Record<string, Engine>)[name];
+  return e ? e.nhan(args) : name;
 }
-

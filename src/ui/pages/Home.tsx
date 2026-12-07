@@ -21,7 +21,7 @@ export default function Home() {
         <p className="sub">Trợ lý soạn và soát giáo án lớp 5T1. File chỉ xử lý trong trình duyệt của cô.</p>
       </header>
 
-      <Ask placeholder="Nhờ trợ lý AI: soạn bài, viết kế hoạch, làm bảng đánh giá…" chips={[week ? `Soạn kế hoạch ngày tuần ${week}` : 'Soạn kế hoạch ngày tuần này', 'Tạo bảng đánh giá cuối chủ đề đang học', 'Viết kế hoạch giáo dục chủ đề tiếp theo']} />
+      <Ask placeholder="Nhờ trợ lý AI: soạn bài, viết kế hoạch, làm bảng đánh giá…" chips={[week ? `Soạn kế hoạch ngày tuần ${week}` : 'Soạn kế hoạch ngày tuần này', 'Tạo bảng đánh giá cuối chủ đề đang học', 'Soạn Chương trình học chủ đề tiếp theo']} />
 
       <section
         className={`bigdrop ${drag ? 'over' : ''}`}

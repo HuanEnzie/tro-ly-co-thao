@@ -3,7 +3,7 @@ import { SaiMa, trangThai, type ChatStatus } from '../../agent/api';
 import { chayTroLy } from '../../agent/run';
 import { nhanCongCu } from '../../agent/tools';
 import { ChatContent, CuocTroChuyen, dsChat, layTaiLieu, luuChat, luuTaiLieu, newId, taiVeId, xoaChat } from '../../kho/db';
-import { go, href } from '../router';
+import { go, href, ROUTES, type RouteId } from '../router';
 import { useSession } from '../session';
 import Md from '../Md';
 import FileIcon, { kieuTuTen } from '../FileIcon';
@@ -67,6 +67,8 @@ function FileCard({ f }: { f: { id: string; ten: string } }) {
 
 function BuocView({ buoc, dangChay }: { buoc: Buoc[]; dangChay: boolean }) {
   const files = buoc.map(b => b.kq?.file).filter((f): f is { id: string; ten: string } => !!f && typeof f === 'object' && 'id' in f);
+  // chỉ dựng link từ id trang đã biết (engine mo_trang), không dùng link do AI viết
+  const trangs = buoc.map(b => b.kq?.trang).filter((t): t is { id: RouteId; ten: string } => !!t && typeof t === 'object' && ROUTES.some(r => r.id === (t as { id: string }).id));
   return (
     <div className="tl-steps">
       <details>
@@ -86,6 +88,7 @@ function BuocView({ buoc, dangChay }: { buoc: Buoc[]; dangChay: boolean }) {
         </div>
       </details>
       {files.map(f => <FileCard key={f.id} f={f} />)}
+      {trangs.map(t => <a key={t.id} className="btn tl-go" href={href(t.id)}>→ Mở trang {t.ten}</a>)}
     </div>
   );
 }
@@ -95,7 +98,8 @@ const goiY = (tuan: number | null) => [
   tuan ? `Soạn kế hoạch ngày tuần ${tuan}` : 'Soạn kế hoạch ngày tuần này',
   'Chủ đề đang học có những đề tài và ND đánh giá nào?',
   'Tạo bảng đánh giá cuối chủ đề đang học',
-  'Viết kế hoạch giáo dục chủ đề tiếp theo',
+  'Soạn Chương trình học chủ đề tiếp theo',
+  'Soạn KH giáo dục chủ đề tiếp theo',
   'Soát giáo án mới nhất trong kho',
   'Viết thông báo họp phụ huynh đầu chủ đề',
 ];

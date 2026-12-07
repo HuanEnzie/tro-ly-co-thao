@@ -10,7 +10,7 @@ const up = (s: string) => s.normalize('NFC').toUpperCase().replace(/\s+/g, ' ').
 const maCd = (s: string) => MA[up(s)] ?? MA[up(s).replace(/\s/g, '')];
 
 /** “Các chủ đề (ĐV)” → {5}; “MN, GĐ” → {1,3}; “Các chủ đề” → 'tat-ca' */
-function cdSet(raw: string): Set<number> | 'tat-ca' | null {
+export function cdSet(raw: string): Set<number> | 'tat-ca' | null {
   if (!raw) return null;
   const p = raw.match(/\(([^)]+)\)/);
   const s = p ? p[1] : raw;
@@ -20,7 +20,7 @@ function cdSet(raw: string): Set<number> | 'tat-ca' | null {
   return /CÁC (CHỦ ĐỀ|CĐ)/.test(up(raw)) ? 'tat-ca' : null;
 }
 
-function linhVucOf(heading: string): LinhVuc | null {
+export function linhVucOf(heading: string): LinhVuc | null {
   const h = up(heading);
   if (h.includes('THỂ CHẤT')) return 'the-chat';
   if (h.includes('NHẬN THỨC')) return 'nhan-thuc';

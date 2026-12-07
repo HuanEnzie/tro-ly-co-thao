@@ -1,0 +1,174 @@
+/**
+ * Engine soạn theo chủ đề (chạy trong trình duyệt):
+ *  - soan_chuong_trinh_hoc: Chương trình học theo chủ đề (bảng phân công nhiệm vụ GV)
+ *  - soan_khgd_chu_de: Kế hoạch giáo dục chủ đề
+ * Dữ liệu lấy từ file Chuẩn KHGD trong kho + chương trình / file cũ của cô; tên người ký lấy từ file của cô, không bịa.
+ */
+import type { Program } from '../../engine/types';
+import type { KhgdData, LinhVuc } from '../../khgd/types';
+import type { ChiTiet } from '../../khgd/chi-tiet';
+import { luuTaiLieu, tatCaTaiLieu, type TaiLieu } from '../../kho/db';
+import { load } from '../../ui/storage';
+import { CO_DIEN, tachDeTai, type DeTai } from '../../soan/chung';
+import type { Sua, Thu } from '../../soan/chuong-trinh-hoc';
+import type { ToolCtx } from '../tools';
+
+type Args = Record<string, unknown>;
+type Out = Record<string, unknown>;
+const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? +v : NaN);
+const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+/** AI hay gửi "\n" dạng chữ thay vì xuống dòng thật: tách cả hai */
+const dongs = (s: string) => s.split(/\r?\n|\\n/).map(x => x.trimEnd()).filter(x => x.trim());
+const arr = (v: unknown) => (Array.isArray(v) ? v : []) as Record<string, unknown>[];
+
+const K_DATA = 'tlct.khgd', K_CFG = 'tlct.dgCfg';
+
+let cache: { id: string; d: KhgdData; ct: ChiTiet } | null = null;
+
+/** file Chuẩn mới nhất trong kho → dữ liệu năm học + phần lịch / mục tiêu chi tiết */
+async function chuan(): Promise<{ d: KhgdData; ct: ChiTiet; ten: string }> {
+  const f = (await tatCaTaiLieu()).filter(t => t.kieu === 'khgd' && t.loai === 'xlsx').sort((a, b) => b.ngay - a.ngay)[0];
+  if (!f) throw new Error('Kho chưa có file Chuẩn KHGD của tổ (file Excel "Chuẩn-5T.KHGD…"). Cô thả file đó vào trang "Tài liệu" hoặc trang "Đánh giá trẻ" một lần.');
+  if (cache?.id !== f.id) {
+    const { docChiTiet } = await import('../../khgd/chi-tiet');
+    const ct = await docChiTiet(f.data);
+    let d = load<KhgdData>(K_DATA);
+    if (!d || d.tenFile !== f.ten) { const { parseKhgd } = await import('../../khgd/parse'); d = await parseKhgd(f.data, f.ten); }
+    cache = { id: f.id, d, ct };
+  }
+  return { d: cache.d, ct: cache.ct, ten: f.ten };
+}
+
+const TEN = String.raw`(\p{Lu}\p{Ll}+(?:[ \t]+\p{Lu}\p{Ll}+){1,4})(?!\p{L})`;
+/** tìm tên người ký trong các file cô đã lưu (chữ ký file cũ, file "Một số lưu ý" của tổ) */
+function timTen(docs: TaiLieu[], ...res: RegExp[]): string {
+  for (const t of docs.sort((a, b) => b.ngay - a.ngay)) for (const re of res) { const m = t.text.match(re); if (m) return m[1].replace(/\s+/g, ' ').trim(); }
+  return '';
+}
+const RE_HT = [new RegExp(String.raw`(?<!PHÓ\s)HIỆU TRƯỞNG[\s/|]+${TEN}`, 'u'), new RegExp(String.raw`đ\/c\s+${TEN}\s*[-–]\s*Hiệu trưởng`, 'u')];
+const RE_PHT = [new RegExp(String.raw`PHÓ HIỆU TRƯỞNG[\s/|]+${TEN}`, 'u'), new RegExp(String.raw`đ\/c\s+${TEN}\s*[-–]\s*(?:PHT|Phó hiệu trưởng)`, 'u')];
+const RE_XD = [new RegExp(String.raw`NGƯỜI (?:XÂY DỰNG|THỰC HIỆN)[\s/|]+${TEN}`, 'u')];
+
+/** chương trình (đã soạn) có các tuần của chủ đề: ưu tiên file chương trình mới nhất trong kho, rồi chương trình đang nạp */
+async function chuongTrinhCua(docs: TaiLieu[], tuan: number[], dangNap: Program): Promise<{ p: Program; nguon: string } | null> {
+  const phu = (p: Program | null) => !!p && tuan.every(t => p.weeks.some(w => w.tuan === t));
+  const { readProgram } = await import('../../engine/checker');
+  for (const t of docs.filter(x => x.kieu === 'chuong-trinh' && x.loai === 'docx').sort((a, b) => b.ngay - a.ngay)) {
+    try { const p = await readProgram(t.data); if (phu(p)) return { p: p!, nguon: t.ten }; } catch { /* bỏ qua file đọc không được */ }
+  }
+  return phu(dangNap) ? { p: dangNap, nguon: `chương trình đang nạp (${dangNap.chuDe})` } : null;
+}
+
+/** "Thế giới thực vật- Tết và mùa xuân" → "Thế giới thực vật – Tết và mùa xuân" */
+const tenCd = (s: string) => s.replace(/\s*[-–]\s+|\s+[-–]\s*/g, ' – ').replace(/\s+/g, ' ').trim();
+const tenFile = (s: string) => s.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim();
+
+function layChuDe(d: KhgdData, ct: ChiTiet, a: Args) {
+  const so = num(a.chu_de);
+  const c = d.chuDe.find(x => x.so === so);
+  if (!c) throw new Error(`Không có chủ đề ${a.chu_de ?? ''}. Các chủ đề: ${d.chuDe.map(x => `${x.so}. ${x.ten}`).join('; ')}`);
+  const tuan = Array.from({ length: c.tuanDen - c.tuanTu + 1 }, (_, i) => c.tuanTu + i);
+  const lich = tuan.map(t => ct.tuan.find(x => x.tuan === t) ?? { tuan: t, chuDe: c.so, chuDeLon: c.ten, nhanh: CO_DIEN('tên nhánh'), tu: null, den: null });
+  return { c, tuan, lich, ten: tenCd(lich[0]?.chuDeLon || c.ten) };
+}
+
+export async function soanChuongTrinhHoc(a: Args, ctx: ToolCtx): Promise<Out> {
+  const { d, ct, ten: tenChuan } = await chuan();
+  const { c, lich, ten } = layChuDe(d, ct, a);
+  const docs = await tatCaTaiLieu();
+  const cfg = load<Record<string, string>>(K_CFG) ?? {};
+  // cô A / cô B: cô nói thì dùng; không thì nối tiếp lượt đổi ca của chương trình gần nhất
+  let coA: string[] = [], coB: string[] = [];
+  const a1 = str(a.co_a_tuan_dau), b1 = str(a.co_b_tuan_dau);
+  let nguonGv = 'cô đưa';
+  if (a1 && b1) { coA = lich.map((_, i) => (i % 2 ? b1 : a1)); coB = lich.map((_, i) => (i % 2 ? a1 : b1)); }
+  else {
+    const cu = [...ctx.program.weeks].reverse().find(w => w.coA && w.coB && w.tuan < c.tuanTu);
+    if (cu) {
+      coA = lich.map(l => ((l.tuan - cu.tuan) % 2 ? cu.coB! : cu.coA!));
+      coB = lich.map(l => ((l.tuan - cu.tuan) % 2 ? cu.coA! : cu.coB!));
+      nguonGv = `nối tiếp phân công tuần ${cu.tuan} của ${ctx.program.chuDe}`;
+    } else nguonGv = 'chưa có — để [Cô điền]';
+  }
+  const sua: Sua[] = arr(a.sua).map(x => ({ tuan: num(x.tuan), thu: num(x.thu) as Thu, buoi: (str(x.buoi) === 'chieu' ? 'chieu' : 'sang') as Sua['buoi'], noiDung: str(x.noi_dung) }))
+    .filter(x => x.noiDung && x.thu >= 2 && x.thu <= 6);
+  const amNhac: Record<number, string> = {};
+  for (const x of arr(a.am_nhac)) if (/hát|vận động/i.test(str(x.kieu))) amNhac[num(x.tuan)] = /vận động/i.test(str(x.kieu)) ? 'Dạy vận động' : 'Dạy hát';
+  const hieuTruong = str(a.hieu_truong) || timTen(docs, ...RE_HT);
+  const nguoiXd = str(a.nguoi_xay_dung) || cfg.nguoiThucHien || timTen(docs.filter(t => t.kieu === 'chuong-trinh'), ...RE_XD);
+  const { taoChuongTrinhHoc } = await import('../../soan/chuong-trinh-hoc');
+  const r = await taoChuongTrinhHoc({
+    truong: 'TRƯỜNG MẦM NON VÕ CƯỜNG - TRƯỜNG CHÍNH', lop: 'LỚP 5-6 TUỔI SỐ 1', tenChuDe: ten, namHoc: d.namHoc || '2026-2027',
+    tuan: lich.map(l => ({ lich: l, hoc: d.tuan.find(t => t.tuan === l.tuan) ?? { tuan: l.tuan, chuDe: c.so, thu: { 2: '', 3: '', 4: '', 5: '', 6: '' } } })),
+    sua, amNhac, coA, coB, ngayKy: lich[0]?.tu ?? c.tu,
+    nguoiXayDung: nguoiXd || CO_DIEN('người xây dựng'), hieuTruong: hieuTruong || CO_DIEN('hiệu trưởng'),
+  });
+  const ghi = ct.ghiChu.filter(g => g.chuDe === c.so).map(g => g.text);
+  const f = await luuTaiLieu(tenFile(`CHƯƠNG TRÌNH HỌC CĐ ${ten} - máy soạn.docx`), r.docx, 'soan');
+  return {
+    file: { id: f.id, ten: f.ten },
+    chu_de: `${c.so}. ${ten}`, cac_tuan: lich.map(l => `Tuần ${l.tuan}: ${l.nhanh}`),
+    nguoi_ky: { nguoi_xay_dung: nguoiXd || 'để [Cô điền]', hieu_truong: hieuTruong || 'để [Cô điền]', ghi_chu: 'tên lấy từ lời cô hoặc file cũ trong kho — cô xem lại' },
+    nguon: `buổi sáng chép từ ${tenChuan}; buổi chiều theo khung của tổ (thứ 3 tuần lẻ HĐVS, tuần chẵn HĐLĐ)`, phan_cong_gv: nguonGv,
+    ghi_chu_lich: ghi,
+    can_co_quyet: r.canQuyet.slice(0, 40),
+    goi_y: 'Cô nạp file này ở trang "Chương trình" để soạn KH tuần / ngày khớp đề tài.',
+  };
+}
+
+const LV_KEY: Record<string, LinhVuc> = { pttc: 'the-chat', ptnt: 'nhan-thuc', ptnn: 'ngon-ngu', tcxh: 'tc-xh', pttm: 'tham-my' };
+
+export async function soanKhgdChuDe(a: Args, ctx: ToolCtx): Promise<Out> {
+  const { d, ct, ten: tenChuan } = await chuan();
+  const { c, tuan, lich, ten } = layChuDe(d, ct, a);
+  const docs = await tatCaTaiLieu();
+  const cfg = load<Record<string, string>>(K_CFG) ?? {};
+  const { mucTieuCuaChuDe } = await import('../../khgd/chi-tiet');
+  const mucTieu = mucTieuCuaChuDe(ct, c.so);
+  // nhánh: gộp các tuần liền nhau cùng tên
+  const nhanh: { ten: string; soTuan: number; noiDung: string[] }[] = [];
+  for (const l of lich) { const cuoi = nhanh[nhanh.length - 1]; if (cuoi && cuoi.ten === l.nhanh) cuoi.soTuan++; else nhanh.push({ ten: l.nhanh, soTuan: 1, noiDung: [] }); }
+  const mnd = arr(a.mang_noi_dung as unknown).length ? (a.mang_noi_dung as unknown[]).map(x => String(x ?? '')) : [];
+  nhanh.forEach((n, i) => {
+    n.noiDung = dongs(mnd[i] ?? '')
+      .filter((x, j) => !(j === 0 && /^[-*\s]*(Nhánh|Tuần)\s*\d+\s*:/i.test(x))) // AI hay chép lại tên nhánh
+      .map(x => x.replace(/^\s+/, ''));
+  });
+  // đề tài giờ học: theo chương trình đã soạn của chủ đề (để khớp), không có thì theo file Chuẩn
+  const prog = await chuongTrinhCua(docs, tuan, ctx.program);
+  const gioHoc: DeTai[] = [];
+  for (const t of tuan) for (const th of [2, 3, 4, 5, 6] as const) {
+    const raw = prog ? prog.p.weeks.find(w => w.tuan === t)?.days[th]?.sang ?? '' : d.tuan.find(x => x.tuan === t)?.thu[th] ?? '';
+    if (raw.trim()) gioHoc.push(tachDeTai(raw));
+  }
+  const mhd = (a.mang_hoat_dong ?? {}) as Record<string, unknown>;
+  const hoatDongKhac: Partial<Record<LinhVuc, string[]>> = {};
+  for (const [k, lv] of Object.entries(LV_KEY)) { const v = str(mhd[k]); if (v) hoatDongKhac[lv] = dongs(v).map(x => x.replace(/^\s+/, '')); }
+  const pht = str(a.pho_hieu_truong) || cfg.phoHieuTruong || timTen(docs, ...RE_PHT);
+  const nth = str(a.nguoi_thuc_hien) || cfg.nguoiThucHien || timTen(docs.filter(t => t.kieu !== 'khac'), ...RE_XD);
+  const { taoKhgdChuDe } = await import('../../soan/khgd-chu-de');
+  const tu = lich[0]?.tu ?? c.tu, den = lich[lich.length - 1]?.den ?? c.den;
+  const buf = await taoKhgdChuDe({
+    so: c.so, tenChuDe: ten, soTuan: c.soTuan, tuanTu: c.tuanTu, tuanDen: c.tuanDen, tu, den,
+    mucTieu, nhanh, gioHoc, hoatDongKhac, ngayKy: tu,
+    nguoiThucHien: nth || CO_DIEN('người thực hiện'), phoHieuTruong: pht || CO_DIEN('phó hiệu trưởng'),
+  });
+  const f = await luuTaiLieu(tenFile(`KHGD CĐ ${ten} - máy soạn.docx`), buf, 'soan');
+  const canQuyet: string[] = [];
+  if (!prog) canQuyet.push('Chưa có Chương trình học của chủ đề này trong kho nên giờ học lấy theo file Chuẩn (còn nhiều lựa chọn "/"). Nên soạn Chương trình học trước rồi soạn lại KHGD để khớp.');
+  if (!mnd.length) canQuyet.push('Mạng nội dung đang để [Cô điền] (chưa có nội dung từng nhánh).');
+  if (Object.keys(hoatDongKhac).length < 5) canQuyet.push('Mạng hoạt động: lĩnh vực nào chưa có phần trò chuyện / ngoài trời / góc / chiều thì đang để [Cô điền].');
+  if (c.nd.length) {
+    const coNd = new Set(mucTieu.flatMap(m => m.nd));
+    const thieu = c.nd.filter(n => !coNd.has(n));
+    if (thieu.length) canQuyet.push(`Sheet TH của file Chuẩn gán ND ${thieu.join(', ')} cho chủ đề này nhưng sheet KHGD năm học không ghi chủ đề ở các dòng đó — cô xem có cần thêm vào mục tiêu.`);
+  }
+  return {
+    file: { id: f.id, ten: f.ten },
+    chu_de: `${c.so}. ${ten}`, nhanh: nhanh.map(n => `${n.ten} (${n.soTuan} tuần)`),
+    nguoi_ky: { nguoi_thuc_hien: nth || 'để [Cô điền]', pho_hieu_truong: pht || 'để [Cô điền]', ghi_chu: 'tên lấy từ lời cô, phần Cài đặt đánh giá hoặc file cũ trong kho — cô xem lại' },
+    so_muc_tieu: mucTieu.length, nguon_muc_tieu: `sheet KHGD năm học của ${tenChuan}`,
+    nguon_gio_hoc: prog ? prog.nguon : `${tenChuan} (chưa có chương trình học đã soạn)`,
+    can_co_quyet: canQuyet,
+  };
+}

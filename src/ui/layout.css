@@ -173,6 +173,7 @@ a.file:hover { border-color: var(--leaf); }
 .tl-steps { display: grid; gap: 8px; min-width: 0; }
 .tl-steps > details > summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; gap: 6px; }
 .tl-steps > details > summary::-webkit-details-marker { display: none; }
+.tl-go { justify-self: start; text-decoration: none; }
 .tl-step { display: inline-flex; gap: 4px; align-items: center; font-size: 13px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
 .tl-step.ok { color: var(--leaf); }
 .tl-step.bad { color: var(--nang); border-color: currentColor; }

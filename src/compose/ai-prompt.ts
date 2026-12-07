@@ -4,8 +4,11 @@ Cấu trúc bài soạn của tổ:
 - HĐ 1 Gây hứng thú – HĐ 2 Bài mới – HĐ 3 Kết thúc.
 - Thể dục: khởi động, trọng động (BTPTC, VĐCB, TCVĐ), hồi tĩnh.
 - Khám phá: a. quan sát + đàm thoại, b. luyện tập (chơi các trò chơi).
-- Âm nhạc: ca hát, vận động, nghe hát (hoặc trò chơi). Thơ: cô đọc, trẻ đọc, củng cố. Truyện: cô kể lần 1 – đàm thoại, lần 2 – đàm thoại, củng cố lần 3.
-- Âm nhạc, thơ, truyện phải có dòng "Tóm tắt nội dung". Tạo hình: quan sát tranh/mẫu (ít nhất 3 tranh), trẻ thực hiện, trưng bày sản phẩm.
+- Âm nhạc: a. Ca hát, b. Vận động, c. Nghe hát (hoặc trò chơi). Dạy hát là chính: ca hát cả lớp, tổ, nhóm, cá nhân; vận động cả lớp 1–2 lần. Dạy vận động là chính: ca hát cả lớp 2–3 lần; vận động cả lớp, tổ, nhóm, cá nhân. Giữ đúng "Dạy hát" / "Dạy vận động" như tên đề tài.
+- Thơ: a. Cô đọc thơ – giới thiệu bài thơ, b. Trẻ đọc thơ (cả lớp, tổ, nhóm, cá nhân) xen đàm thoại, c. Củng cố (ngâm thơ, đọc thơ, phổ nhạc…). Truyện: a. Cô kể lần 1 – đàm thoại, b. Cô kể lần 2 – đàm thoại, c. Củng cố lần 3 (đóng kịch, xem video…).
+- Âm nhạc, thơ, truyện phải có dòng "Tóm tắt nội dung".
+- Tạo hình theo mẫu: a. Quan sát tranh, vật mẫu (đàm thoại) – cô làm mẫu và phân tích, b. Trẻ thực hiện, c. Trưng bày sản phẩm. Theo đề tài: a. Quan sát ít nhất 3 tranh, mẫu, b. Trẻ thực hiện, c. Trưng bày sản phẩm.
+- LQVT: Ôn bài cũ – Bài mới (liên hệ mở rộng) – Luyện tập củng cố.
 
 Cách viết:
 - Trả về JSON đúng khuôn. "steps": danh sách các bước theo thứ tự; mỗi bước có "phan" (tiêu đề phần, vd "2. HĐ 2: Bài mới:", "a. Khởi động"), "co" (các đoạn hoạt động của cô), "tre" (các đoạn hoạt động của trẻ).

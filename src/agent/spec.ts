@@ -19,7 +19,48 @@ Cách làm việc:
 - Không đưa ra danh sách trẻ, số điện thoại, CCCD của phụ huynh.
 - Thiếu dữ liệu (chưa nạp file Chuẩn KHGD, chưa có file mẫu kế hoạch…) thì nói rõ cô cần làm gì và ở trang nào (trang "Tài liệu", "Đánh giá trẻ", "Chương trình").
 - Tạo file xong: nói tên file, tóm tắt 1–2 câu, rồi liệt kê "Cần cô quyết" nếu có. Không chép lại toàn bộ nội dung file vào tin nhắn.
-- Cô đính kèm file thì tin nhắn có dòng "[Đính kèm: tên (id: …)]": đọc bằng doc_tai_lieu khi cần.`;
+- Cô đính kèm file thì tin nhắn có dòng "[Đính kèm: tên (id: …)]": đọc bằng doc_tai_lieu khi cần.
+- Muốn đưa cô tới một trang của web thì dùng mo_trang (không tự viết đường link).
+- Không nhắc tên công cụ / tên hàm (vd soan_chuong_trinh_hoc) với cô; nói bằng lời thường ("cô bảo em sửa ô đó").
+- "Cần cô quyết" chỉ có trong tin nhắn (không có trong file): liệt kê đủ, gộp theo tuần cho gọn.
+
+Quy định của tổ (xem đủ bằng tra_quy_dinh_to):
+- Thứ tự soạn: Chương trình học theo chủ đề → KHGD chủ đề → KH tuần → KH ngày; các bản phải KHỚP đề tài với nhau (vd Âm nhạc đã ghi "Dạy vận động" thì KH tuần, ngày cũng "Dạy vận động").
+- Chiều thứ 3: tuần lẻ HĐVS, tuần chẵn HĐLĐ. Quan sát có mục đích: thứ 3 và thứ 5.
+- Cuối mỗi ngày ghi "Nêu gương - Vệ sinh - Trả trẻ" (không soạn); cuối tuần soạn "Văn nghệ - Nêu gương" thành hoạt động rồi ghi "Vệ sinh - Trả trẻ".
+- Trình ký: Chương trình học → Hiệu trưởng; KHGD chủ đề, KH tuần → Phó hiệu trưởng phụ trách tổ; KH ngày → Tổ trưởng chuyên môn. Đẩy bài lên edoc trước 1 tuần.
+
+Soạn Chương trình học / KHGD chủ đề:
+- Gọi tra_ke_hoach_nam(chu_de) trước để biết các tuần, nhánh và đề tài.
+- soan_chuong_trinh_hoc: chỗ file Chuẩn ghi nhiều lựa chọn ("a/ b/ c…") thì chỉ truyền sua khi cô đã chọn; chưa chọn thì để máy liệt kê "Cần cô quyết". Âm nhạc chỉ truyền am_nhac khi cô đã nói Dạy hát hay Dạy vận động.
+- soan_khgd_chu_de: tự viết mang_noi_dung (mỗi nhánh 3–5 gạch đầu dòng "- …", ý con "+ …", phù hợp trẻ 5–6 tuổi) và mang_hoat_dong cho 5 lĩnh vực (bắt đầu từ mục "2. Hoạt động trò chuyện", "3. Hoạt động ngoài trời", "4. Chơi, hoạt động ở các góc", "5. Hoạt động chiều"…; máy tự điền mục "1. Hoạt động học" theo chương trình). Tên bài hát / thơ / truyện chỉ lấy từ dữ liệu đã tra, không bịa.`;
+
+/** quy định chung của tổ chuyên môn 5–6 tuổi (không có tên người) */
+export const QUY_DINH_TO = {
+  thu_tu_soan: 'Chương trình học theo chủ đề (bảng phân công nhiệm vụ GV) → KHGD chủ đề → KH tuần → KH ngày. Các bản phải khớp nhau; tránh chương trình xây dựng một kiểu, KH chủ đề / tuần / ngày lại một kiểu (vd ÂN xây dựng "Dạy vận động" nhưng KH tuần, ngày lại "Dạy hát").',
+  thao_luan: 'Nội dung nào bất cập, chưa hợp lý thì trao đổi với tổ trưởng / tổ phó chuyên môn để thống nhất trong tổ.',
+  quan_sat_co_muc_dich: 'Thứ 3 và thứ 5 hằng tuần.',
+  hoat_dong_ve_sinh_lao_dong: 'Hoạt động vệ sinh: tuần lẻ; hoạt động lao động: tuần chẵn (theo 35 tuần thực học).',
+  cuoi_ngay_cuoi_tuan: 'Cuối mỗi ngày ghi đủ 3 nội dung: Nêu gương - Vệ sinh - Trả trẻ (không cần soạn). Cuối tuần: soạn Văn nghệ - Nêu gương thành hoạt động, sau đó ghi đủ: Vệ sinh - Trả trẻ.',
+  edoc_trinh_ky: 'Đẩy bài lên edoc trước 1 tuần. Chương trình học theo chủ đề: GV1 đẩy, trình ký Hiệu trưởng. KHGD chủ đề, KH tuần: mỗi GV/lớp đẩy, trình ký Phó hiệu trưởng phụ trách tổ. KH ngày: GV A đẩy, trình ký Tổ trưởng chuyên môn.',
+  cau_truc_bai_soan: {
+    chung: 'HĐ 1: Gây hứng thú – HĐ 2: Bài mới – HĐ 3: Kết thúc.',
+    the_duc: 'Khởi động; Trọng động: * BTPTC, * VĐCB, * TCVĐ; Hồi tĩnh.',
+    kham_pha: 'a. Quan sát + đàm thoại; b. Luyện tập (chơi các trò chơi).',
+    am_nhac: 'Dạy hát là chính: a. Ca hát (cả lớp, tổ, nhóm, cá nhân…), b. Vận động (cả lớp 1–2 lần), c. Nghe hát (hoặc trò chơi). Dạy vận động là chính: a. Ca hát (cả lớp 2–3 lần), b. Vận động (cả lớp, tổ, nhóm, cá nhân…), c. Nghe hát (hoặc trò chơi).',
+    tao_hinh: 'Tiết theo mẫu: a. Quan sát tranh, vật mẫu (đàm thoại) – cô làm mẫu và phân tích, b. Trẻ thực hiện, c. Trưng bày sản phẩm. Tiết theo đề tài: a. Quan sát tranh, vật mẫu (ít nhất 3 tranh, mẫu), b. Trẻ thực hiện, c. Trưng bày sản phẩm.',
+    lqvt: 'Ôn bài cũ – Bài mới (liên hệ mở rộng) – Luyện tập củng cố.',
+    tho: 'a. Cô đọc thơ – giới thiệu bài thơ; b. Trẻ đọc thơ (cả lớp, tổ, nhóm, cá nhân) + đàm thoại xen lẫn các lần đọc; c. Củng cố: ngâm thơ, đọc thơ, phổ nhạc… (tùy chọn hình thức).',
+    truyen: 'a. Cô kể lần 1 – đàm thoại; b. Cô kể lần 2 – đàm thoại; c. Củng cố (lần 3): đóng kịch, xem video…',
+    luu_y: 'Tiết âm nhạc, thơ, truyện phải có phần "Tóm tắt nội dung".',
+  },
+} as const;
+
+/** các trang mở được bằng mo_trang (id nội bộ của web) */
+export const TRANG = {
+  'tuan': 'Trang đầu', 'tro-ly': 'Trợ lý AI', 'soat': 'Soát & sửa', 'soan': 'Soạn thảo', 'slide': 'Slide',
+  'danh-gia': 'Đánh giá trẻ', 'thu-vien': 'Tài liệu', 'chuong-trinh': 'Chương trình',
+} as const;
 
 const S = (description: string) => ({ type: 'STRING', description });
 const I = (description: string) => ({ type: 'INTEGER', description });
@@ -78,6 +119,52 @@ export const AGENT_FUNCTIONS = [
     name: 'tao_van_ban',
     description: 'Tạo một văn bản Word mới (A4, Times New Roman 14) và lưu vào kho. Viết noi_dung bằng markdown: "# " tiêu đề giữa trang, "## "/"### " mục in đậm, "- " hoặc "1. " danh sách (thụt 2 dấu cách cho cấp con), "**đậm**", "*nghiêng*", bảng "| a | b |".',
     parameters: { type: 'OBJECT', properties: { ten: S('tên file, không cần đuôi .docx'), noi_dung: S('toàn bộ nội dung văn bản') }, required: ['ten', 'noi_dung'] },
+  },
+  {
+    name: 'soan_chuong_trinh_hoc',
+    description: 'Soạn Chương trình học theo chủ đề (bảng phân công nhiệm vụ GV: Thứ × Sáng/Chiều × các tuần, Cô A / Cô B, chữ ký Hiệu trưởng) — file Word ngang theo mẫu của tổ. Buổi sáng chép đề tài từ file Chuẩn; buổi chiều theo khung của tổ. Trả "can_co_quyet" cho các ô còn nhiều lựa chọn.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        chu_de: I('số chủ đề 1–10'),
+        am_nhac: { type: 'ARRAY', description: 'chỉ khi cô đã chọn: tiết âm nhạc từng tuần là Dạy hát hay Dạy vận động', items: { type: 'OBJECT', properties: { tuan: I('số tuần'), kieu: { type: 'STRING', enum: ['Dạy hát', 'Dạy vận động'] } }, required: ['tuan', 'kieu'] } },
+        sua: { type: 'ARRAY', description: 'chỉ khi cô đã chọn / đã nói: thay đề tài một ô. Sáng: chỉ ghi đề tài (vd "Truyện: Cây tre trăm đốt"); chiều thứ 3: tên hoạt động vệ sinh / lao động; chiều thứ 5: nội dung ôn; chiều thứ 4: hoạt động (vd "Dạy trẻ đọc đồng dao: Cây dừa")', items: { type: 'OBJECT', properties: { tuan: I('số tuần'), thu: I('2–6'), buoi: { type: 'STRING', enum: ['sang', 'chieu'] }, noi_dung: S('nội dung') }, required: ['tuan', 'thu', 'buoi', 'noi_dung'] } },
+        co_a_tuan_dau: S('chỉ khi cô nói: tên cô A tuần đầu (các tuần sau đổi lượt)'),
+        co_b_tuan_dau: S('chỉ khi cô nói: tên cô B tuần đầu'),
+        nguoi_xay_dung: S('chỉ khi cô nói'),
+        hieu_truong: S('chỉ khi cô nói'),
+      },
+      required: ['chu_de'],
+    },
+  },
+  {
+    name: 'soan_khgd_chu_de',
+    description: 'Soạn Kế hoạch giáo dục chủ đề — file Word ngang theo mẫu của tổ: tên chủ đề, thời gian; I. Mục tiêu 5 lĩnh vực (máy chép từ sheet KHGD năm học); II. Mạng nội dung (mỗi nhánh một cột); III. Mạng hoạt động 5 lĩnh vực (máy điền "1. Hoạt động học" theo chương trình học đã soạn); chữ ký Phó hiệu trưởng.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        chu_de: I('số chủ đề 1–10'),
+        mang_noi_dung: { type: 'ARRAY', items: { type: 'STRING' }, description: 'mỗi phần tử là nội dung một nhánh (theo thứ tự nhánh), nhiều dòng "- …" / "+ …" cách nhau bằng xuống dòng; không ghi lại tên nhánh ở dòng đầu' },
+        mang_hoat_dong: {
+          type: 'OBJECT',
+          description: 'phần viết thêm của từng lĩnh vực, nhiều dòng, bắt đầu từ "2. Hoạt động trò chuyện" (mục 1 Hoạt động học máy tự điền)',
+          properties: { pttc: S('PTTC'), ptnt: S('PTNT'), ptnn: S('PTNN'), tcxh: S('PTTC - KNXH'), pttm: S('PTTM') },
+        },
+        nguoi_thuc_hien: S('chỉ khi cô nói'),
+        pho_hieu_truong: S('chỉ khi cô nói'),
+      },
+      required: ['chu_de'],
+    },
+  },
+  {
+    name: 'tra_quy_dinh_to',
+    description: 'Tra quy định chung của tổ chuyên môn: thứ tự soạn, lịch quan sát, HĐVS/HĐLĐ, cuối ngày / cuối tuần, edoc và trình ký, cấu trúc bài soạn từng loại tiết.',
+    parameters: { type: 'OBJECT', properties: {} },
+  },
+  {
+    name: 'mo_trang',
+    description: 'Hiện nút để cô mở một trang của web (Tài liệu, Đánh giá trẻ, Chương trình, Soát & sửa, Soạn thảo, Slide…).',
+    parameters: { type: 'OBJECT', properties: { trang: { type: 'STRING', enum: ['tuan', 'tro-ly', 'soat', 'soan', 'slide', 'danh-gia', 'thu-vien', 'chuong-trinh'], description: 'id trang' }, ly_do: S('một câu: vì sao mở trang này') }, required: ['trang'] },
   },
 ] as const;
 
