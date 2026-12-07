@@ -6,7 +6,7 @@
 import type { Program } from '../engine/types';
 import type { KhgdData } from '../khgd/types';
 import { fmtNgay, LINH_VUC_TEN } from '../khgd/types';
-import { khop, KIEU_TEN, layTaiLieu, luuTaiLieu, tatCaTaiLieu } from '../kho/db';
+import { khop, KIEU_TEN, layTaiLieu, luuTaiLieu, tatCaTaiLieu, type TaiLieu } from '../kho/db';
 import { load } from '../ui/storage';
 import { QUY_DINH_TO, TRANG, type ToolName } from './spec';
 import { goiSoanBai } from './api';
@@ -110,9 +110,15 @@ async function soan(a: Args, ctx: ToolCtx): Promise<Out> {
   }
   const docs = (await tatCaTaiLieu()).filter(t => t.loai === 'docx');
   const cung = docs.filter(t => t.kieu === loai).sort((x, y) => Math.abs((x.tuan ?? 0) - (tuan - 1)) - Math.abs((y.tuan ?? 0) - (tuan - 1)) || y.ngay - x.ngay);
-  const mau = cung[0];
-  if (!mau) return { loi: `Kho chưa có ${loai === 'kh-ngay' ? 'kế hoạch ngày' : 'kế hoạch tuần'} nào để làm mẫu. Cô tải lên bản đã duyệt của tuần trước (nút đính kèm hoặc trang "Tài liệu").` };
-  const thamKhao = docs.filter(t => t.kieu === 'kh-ngay' && t.id !== mau.id).slice(0, 20);
+  let mau: Pick<TaiLieu, 'id' | 'ten' | 'data' | 'kieu'> | undefined = cung[0];
+  let mauSan = false;
+  if (!mau && loai === 'kh-ngay') {
+    // kho trống: dùng mẫu KH ngày dựng sẵn theo khuôn của tổ (không có tên người)
+    const res = await fetch(`${import.meta.env.BASE_URL}mau/kh-ngay.docx`);
+    if (res.ok) { mau = { id: '', ten: 'mẫu KH ngày dựng sẵn của trợ lý', data: await res.arrayBuffer(), kieu: 'kh-ngay' }; mauSan = true; }
+  }
+  if (!mau) return { loi: `Kho chưa có ${loai === 'kh-ngay' ? 'kế hoạch ngày' : 'kế hoạch tuần'} nào để làm mẫu. Cô tải lên bản đã duyệt của tuần trước (nút đính kèm hoặc trang "Tài liệu").`, trang: { id: 'thu-vien', ten: 'Tài liệu' } };
+  const thamKhao = docs.filter(t => t.kieu === 'kh-ngay' && t.id !== mau!.id).slice(0, 20);
   const thu = Array.isArray(a.thu) ? (a.thu as unknown[]).map(num).filter(x => x >= 2 && x <= 6) as (2 | 3 | 4 | 5 | 6)[] : [];
   const dungAi = a.dung_ai !== false;
   const { compose } = await import('../compose/compose');
@@ -130,6 +136,7 @@ async function soan(a: Args, ctx: ToolCtx): Promise<Out> {
   return {
     file: { id: f.id, ten: f.ten },
     file_mau: mau.ten,
+    ...(mauSan ? { ghi_chu_mau: 'Kho chưa có KH ngày của cô nên em dùng mẫu dựng sẵn; tên người ký để [Cô điền]. Cô tải KH ngày đã duyệt lên trang "Tài liệu" thì lần sau máy theo đúng file của cô và chép lại giáo án cũ cùng đề tài.' } : {}),
     nguon_cac_buoi: { chep_giao_an_cu: r.nguon['tham-khao'], ai_soan: r.nguon.ai, khung_de_co_dien: r.nguon.khung },
     can_co_quyet: r.canQuyet.slice(0, 30),
   };
