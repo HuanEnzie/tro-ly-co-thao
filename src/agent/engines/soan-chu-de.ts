@@ -8,7 +8,7 @@ import type { Program } from '../../engine/types';
 import type { KhgdData, LinhVuc } from '../../khgd/types';
 import type { ChiTiet } from '../../khgd/chi-tiet';
 import { luuTaiLieu, tatCaTaiLieu, type TaiLieu } from '../../kho/db';
-import { load } from '../../ui/storage';
+import { load, save } from '../../ui/storage';
 import { CO_DIEN, tachDeTai, type DeTai } from '../../soan/chung';
 import type { Sua, Thu } from '../../soan/chuong-trinh-hoc';
 import type { ToolCtx } from '../tools';
@@ -33,7 +33,7 @@ async function chuan(): Promise<{ d: KhgdData; ct: ChiTiet; ten: string }> {
     const { docChiTiet } = await import('../../khgd/chi-tiet');
     const ct = await docChiTiet(f.data);
     let d = load<KhgdData>(K_DATA);
-    if (!d || d.tenFile !== f.ten) { const { parseKhgd } = await import('../../khgd/parse'); d = await parseKhgd(f.data, f.ten); }
+    if (!d || d.tenFile !== f.ten) { const { parseKhgd } = await import('../../khgd/parse'); d = await parseKhgd(f.data, f.ten); save(K_DATA, d); }
     cache = { id: f.id, d, ct };
   }
   return { d: cache.d, ct: cache.ct, ten: f.ten };
@@ -170,5 +170,39 @@ export async function soanKhgdChuDe(a: Args, ctx: ToolCtx): Promise<Out> {
     so_muc_tieu: mucTieu.length, nguon_muc_tieu: `sheet KHGD năm học của ${tenChuan}`,
     nguon_gio_hoc: prog ? prog.nguon : `${tenChuan} (chưa có chương trình học đã soạn)`,
     can_co_quyet: canQuyet,
+  };
+}
+
+/** dữ liệu năm học: đã nạp ở trang Đánh giá trẻ, không có thì đọc file Chuẩn trong kho (kể cả file cô vừa đính kèm) */
+export async function duLieuNam(): Promise<KhgdData> {
+  const co = load<KhgdData>(K_DATA);
+  try { return (await chuan()).d; } catch (e) { if (co) return co; throw e; }
+}
+
+/**
+ * Chương trình có tuần cần soạn: chương trình đang nạp → file Chương trình học trong kho → tự dựng từ file Chuẩn
+ * (đề tài sáng chép file Chuẩn, chiều theo khung tổ) để KH tuần / ngày vẫn soạn được.
+ */
+export async function chuongTrinhChoTuan(tuan: number, dangNap: Program): Promise<{ p: Program; nguon: string; canQuyet: string[] }> {
+  if (dangNap.weeks.some(w => w.tuan === tuan)) return { p: dangNap, nguon: `chương trình đang nạp (${dangNap.chuDe})`, canQuyet: [] };
+  const docs = await tatCaTaiLieu();
+  const coSan = await chuongTrinhCua(docs, [tuan], { chuDe: '', weeks: [] });
+  if (coSan) return { ...coSan, canQuyet: [] };
+  const { d, ct } = await chuan();
+  const c = d.chuDe.find(x => x.tuanTu <= tuan && tuan <= x.tuanDen);
+  if (!c) throw new Error(`Tuần ${tuan} không thuộc chủ đề nào trong file Chuẩn (có tuần ${d.tuan[0]?.tuan}–${d.tuan[d.tuan.length - 1]?.tuan}).`);
+  const { lich, ten } = layChuDe(d, ct, { chu_de: c.so });
+  const { taoChuongTrinhHoc } = await import('../../soan/chuong-trinh-hoc');
+  const r = await taoChuongTrinhHoc({
+    truong: '', lop: '', tenChuDe: ten, namHoc: d.namHoc, coA: [], coB: [], ngayKy: c.tu, nguoiXayDung: '', hieuTruong: '',
+    tuan: lich.map(l => ({ lich: l, hoc: d.tuan.find(t => t.tuan === l.tuan) ?? { tuan: l.tuan, chuDe: c.so, thu: { 2: '', 3: '', 4: '', 5: '', 6: '' } } })),
+  });
+  const { readProgram } = await import('../../engine/checker');
+  const p = await readProgram(r.docx);
+  if (!p) throw new Error('Không dựng được chương trình từ file Chuẩn.');
+  p.chuDe = ten;
+  return {
+    p, nguon: `dựng từ file Chuẩn (chưa có Chương trình học chủ đề ${ten} — nên soạn Chương trình học trước để các bản khớp nhau)`,
+    canQuyet: r.canQuyet.filter(x => x.startsWith(`Tuần ${tuan},`) || x.startsWith(`Tuần ${tuan} `)),
   };
 }

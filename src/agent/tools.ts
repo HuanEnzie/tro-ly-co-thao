@@ -26,11 +26,12 @@ const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const ngay = (ms: number) => new Date(ms).toLocaleDateString('vi-VN');
 const PAGE = 15_000;
 
-function khgd(): KhgdData {
-  const d = load<KhgdData>(K_DATA);
-  if (!d) throw new Error('Chưa nạp file Chuẩn KHGD của tổ. Cô vào trang "Đánh giá trẻ", thả file Chuẩn-5T.KHGD… vào ô đầu trang (chỉ cần làm một lần).');
-  return d;
+async function khgd(): Promise<KhgdData> {
+  try { return await (await import('./engines/soan-chu-de')).duLieuNam(); } catch {
+    throw new Error('Chưa có file Chuẩn KHGD của tổ (file Excel "…KHGD…"). Cô đính kèm file đó vào khung chat hoặc thả vào trang "Tài liệu" một lần là được.');
+  }
 }
+const chuongTrinhTuan = async (tuan: number, ctx: ToolCtx) => (await import('./engines/soan-chu-de')).chuongTrinhChoTuan(tuan, ctx.program);
 
 async function tim(a: Args): Promise<Out> {
   const q = str(a.tu_khoa);
@@ -54,8 +55,8 @@ async function doc(a: Args): Promise<Out> {
   return { ten: t.ten, loai: KIEU_TEN[t.kieu] ?? t.kieu, tong_ky_tu: t.text.length, tu_ky_tu: from, con_tiep: from + PAGE < t.text.length ? from + PAGE : null, noi_dung: part };
 }
 
-function keHoachNam(a: Args): Out {
-  const d = khgd();
+async function keHoachNam(a: Args): Promise<Out> {
+  const d = await khgd();
   const cd = num(a.chu_de), tu = num(a.tuan);
   const tomCd = (c: KhgdData['chuDe'][number]) => ({ so: c.so, ten: c.ten, tuan: `${c.tuanTu}–${c.tuanDen}`, so_tuan: c.soTuan, thoi_gian: `${fmtNgay(c.tu)} – ${fmtNgay(c.den)}` });
   const deTai = (t: KhgdData['tuan'][number]) => ({ tuan: t.tuan, thu_2: t.thu[2], thu_3: t.thu[3], thu_4: t.thu[4], thu_5: t.thu[5], thu_6: t.thu[6] });
@@ -78,12 +79,16 @@ function keHoachNam(a: Args): Out {
   return { file_chuan: d.tenFile, nam_hoc: d.namHoc, cac_chu_de: d.chuDe.map(tomCd), so_lech_can_xem: d.lech.length };
 }
 
-function chuongTrinh(a: Args, ctx: ToolCtx): Out {
-  const p = ctx.program, tu = num(a.tuan);
+async function chuongTrinh(a: Args, ctx: ToolCtx): Promise<Out> {
+  const tu = num(a.tuan);
+  let p = ctx.program, nguon = 'chương trình đang nạp';
+  if (!isNaN(tu) && !p.weeks.some(w => w.tuan === tu)) {
+    try { const r = await chuongTrinhTuan(tu, ctx); p = r.p; nguon = r.nguon; } catch { /* để báo lỗi bên dưới */ }
+  }
   if (isNaN(tu)) return { chu_de: p.chuDe, cac_tuan: p.weeks.map(w => ({ tuan: w.tuan, nhanh: w.nhanh, thoi_gian: w.khoang.replace(/[()]/g, '').trim() })) };
   const w = p.weeks.find(x => x.tuan === tu);
   if (!w) return { loi: `Chương trình đang nạp (${p.chuDe}) không có tuần ${tu}; chỉ có tuần ${p.weeks.map(x => x.tuan).join(', ')}. Cô nạp chương trình chủ đề mới ở trang "Chương trình".` };
-  return { chu_de: p.chuDe, tuan: w.tuan, nhanh: w.nhanh, thoi_gian: w.khoang.replace(/[()]/g, '').trim(), cac_ngay: Object.fromEntries(Object.entries(w.days).map(([k, v]) => [`thu_${k}`, v])) };
+  return { nguon, chu_de: p.chuDe, tuan: w.tuan, nhanh: w.nhanh, thoi_gian: w.khoang.replace(/[()]/g, '').trim(), cac_ngay: Object.fromEntries(Object.entries(w.days).map(([k, v]) => [`thu_${k}`, v])) };
 }
 
 async function soat(a: Args, ctx: ToolCtx): Promise<Out> {
@@ -104,10 +109,10 @@ async function soat(a: Args, ctx: ToolCtx): Promise<Out> {
 async function soan(a: Args, ctx: ToolCtx): Promise<Out> {
   const loai = str(a.loai) === 'kh-tuan' ? 'kh-tuan' : 'kh-ngay';
   const tuan = num(a.tuan);
-  const p = ctx.program;
-  if (!p.weeks.some(w => w.tuan === tuan)) {
-    return { loi: `Chương trình đang nạp (${p.chuDe}) không có tuần ${tuan}; có tuần ${p.weeks.map(w => w.tuan).join(', ')}. Cô nạp file chương trình chủ đề có tuần này ở trang "Chương trình".` };
-  }
+  if (isNaN(tuan)) return { loi: 'Cô cho em biết soạn tuần mấy ạ.' };
+  // tuần ngoài chương trình đang nạp: lấy Chương trình học trong kho, hoặc tự dựng từ file Chuẩn
+  const ctTuan = await chuongTrinhTuan(tuan, ctx);
+  const p = ctTuan.p;
   const docs = (await tatCaTaiLieu()).filter(t => t.loai === 'docx');
   const cung = docs.filter(t => t.kieu === loai).sort((x, y) => Math.abs((x.tuan ?? 0) - (tuan - 1)) - Math.abs((y.tuan ?? 0) - (tuan - 1)) || y.ngay - x.ngay);
   let mau: Pick<TaiLieu, 'id' | 'ten' | 'data' | 'kieu'> | undefined = cung[0];
@@ -136,14 +141,15 @@ async function soan(a: Args, ctx: ToolCtx): Promise<Out> {
   return {
     file: { id: f.id, ten: f.ten },
     file_mau: mau.ten,
+    chuong_trinh: ctTuan.nguon,
     ...(mauSan ? { ghi_chu_mau: 'Kho chưa có KH ngày của cô nên em dùng mẫu dựng sẵn; tên người ký để [Cô điền]. Cô tải KH ngày đã duyệt lên trang "Tài liệu" thì lần sau máy theo đúng file của cô và chép lại giáo án cũ cùng đề tài.' } : {}),
     nguon_cac_buoi: { chep_giao_an_cu: r.nguon['tham-khao'], ai_soan: r.nguon.ai, khung_de_co_dien: r.nguon.khung },
-    can_co_quyet: r.canQuyet.slice(0, 30),
+    can_co_quyet: [...ctTuan.canQuyet, ...r.canQuyet].slice(0, 30),
   };
 }
 
 async function bangDanhGia(a: Args): Promise<Out> {
-  const d = khgd();
+  const d = await khgd();
   const c = d.chuDe.find(x => x.so === num(a.chu_de));
   if (!c) return { loi: `Không có chủ đề ${a.chu_de}. Các chủ đề: ${d.chuDe.map(x => `${x.so}. ${x.ten}`).join('; ')}` };
   const tre = load<string[]>(K_TRE) ?? [];
