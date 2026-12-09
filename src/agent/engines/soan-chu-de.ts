@@ -7,7 +7,7 @@
 import type { Program } from '../../engine/types';
 import type { KhgdData, LinhVuc } from '../../khgd/types';
 import type { ChiTiet } from '../../khgd/chi-tiet';
-import { luuTaiLieu, tatCaTaiLieu, type TaiLieu } from '../../kho/db';
+import { khongDau, luuTaiLieu, tatCaTaiLieu, type TaiLieu } from '../../kho/db';
 import { load, save } from '../../ui/storage';
 import { CO_DIEN, tachDeTai, type DeTai } from '../../soan/chung';
 import type { Sua, Thu } from '../../soan/chuong-trinh-hoc';
@@ -30,7 +30,7 @@ async function chuan(): Promise<{ d: KhgdData; ct: ChiTiet; ten: string }> {
   // mọi file Excel KHGD trong kho; file tên có "Chuẩn" trước, rồi file mới nhất; file nào đọc lỗi thì thử file sau
   const ds = (await tatCaTaiLieu()).filter(t => t.loai === 'xlsx' && (t.kieu === 'khgd' || /KHGD|chu[aẩ]n/i.test(t.ten)))
     .sort((a, b) => Number(/chu[aẩ]n/i.test(b.ten)) - Number(/chu[aẩ]n/i.test(a.ten)) || b.ngay - a.ngay);
-  if (!ds.length) throw new Error('Trợ lý trên máy này chưa có file Chuẩn KHGD của tổ (file Excel "Chuẩn-5T.KHGD…"), nên chưa dựng được chương trình cho tuần này. Cô bấm nút đính kèm và gửi file đó một lần (hoặc thả vào trang "Tài liệu"); file lưu trong trình duyệt nên mỗi máy/trình duyệt cần nạp một lần.');
+  if (!ds.length) return caiSan();
   if (cache && ds.some(f => f.id === cache!.id)) { const f = ds.find(x => x.id === cache!.id)!; return { d: cache.d, ct: cache.ct, ten: f.ten }; }
   let loi = '';
   for (const f of ds) {
@@ -44,7 +44,14 @@ async function chuan(): Promise<{ d: KhgdData; ct: ChiTiet; ten: string }> {
       return { d, ct, ten: f.ten };
     } catch (e) { loi ||= `${f.ten}: ${(e as Error).message}`; }
   }
-  throw new Error(`Không đọc được file Chuẩn KHGD trong kho (${loi}). Cô gửi lại đúng file "Chuẩn-5T.KHGD…" giúp em.`);
+  console.warn('Không đọc được file Chuẩn trong kho, dùng bản cài sẵn:', loi);
+  return caiSan();
+}
+
+/** kế hoạch năm học của tổ cài sẵn trong trợ lý (dựng từ file Chuẩn bằng scripts/make-khgd-nam.ts, không có tên người) */
+async function caiSan(): Promise<{ d: KhgdData; ct: ChiTiet; ten: string }> {
+  const m = (await import('../../data/khgd-nam.json')).default as unknown as { d: KhgdData; ct: ChiTiet };
+  return { d: m.d, ct: m.ct, ten: m.d.tenFile };
 }
 
 const TEN = String.raw`(\p{Lu}\p{Ll}+(?:[ \t]+\p{Lu}\p{Ll}+){1,4})(?!\p{L})`;
@@ -136,7 +143,22 @@ export async function soanKhgdChuDe(a: Args, ctx: ToolCtx): Promise<Out> {
   // nhánh: gộp các tuần liền nhau cùng tên
   const nhanh: { ten: string; soTuan: number; noiDung: string[] }[] = [];
   for (const l of lich) { const cuoi = nhanh[nhanh.length - 1]; if (cuoi && cuoi.ten === l.nhanh) cuoi.soTuan++; else nhanh.push({ ten: l.nhanh, soTuan: 1, noiDung: [] }); }
-  const mnd = arr(a.mang_noi_dung as unknown).length ? (a.mang_noi_dung as unknown[]).map(x => String(x ?? '')) : [];
+  // mạng nội dung: ghép theo TÊN nhánh (AI hay tự đặt nhánh khác kế hoạch năm); phần tử chuỗi thì theo thứ tự
+  const goc = arr(a.mang_noi_dung as unknown) as unknown[];
+  const kd = (x: string) => khongDau(x).replace(/[^a-z0-9]+/g, ' ').trim();
+  const theoTen = goc.filter(x => x && typeof x === 'object') as { nhanh?: unknown; noi_dung?: unknown }[];
+  const mnd = nhanh.map((n, i) => {
+    if (!theoTen.length) return String(goc[i] ?? '');
+    const k = kd(n.ten);
+    const hit = theoTen.find(x => { const t = kd(String(x.nhanh ?? '')); return !!t && (t.includes(k) || k.includes(t)); });
+    return hit ? String(hit.noi_dung ?? '') : '';
+  });
+  if (goc.length && mnd.some(x => !x.trim())) {
+    return {
+      loi: `Mạng nội dung phải theo đúng ${nhanh.length} nhánh của kế hoạch năm, chưa có nội dung cho: ${nhanh.filter((_, i) => !mnd[i].trim()).map(n => `"${n.ten}"`).join(', ')}. Gọi lại với mang_noi_dung đủ các nhánh: ${nhanh.map(n => `"${n.ten}"`).join(', ')}.`,
+      cac_nhanh: nhanh.map(n => n.ten),
+    };
+  }
   nhanh.forEach((n, i) => {
     n.noiDung = dongs(mnd[i] ?? '')
       .filter((x, j) => !(j === 0 && /^[-*\s]*(Nhánh|Tuần)\s*\d+\s*:/i.test(x))) // AI hay chép lại tên nhánh
@@ -180,6 +202,9 @@ export async function soanKhgdChuDe(a: Args, ctx: ToolCtx): Promise<Out> {
     can_co_quyet: canQuyet,
   };
 }
+
+/** phần lịch tuần / nhánh / mục tiêu của kế hoạch năm (file Chuẩn trong kho hoặc bản cài sẵn) */
+export async function chiTietNam(): Promise<ChiTiet> { return (await chuan()).ct; }
 
 /** dữ liệu năm học: đã nạp ở trang Đánh giá trẻ, không có thì đọc file Chuẩn trong kho (kể cả file cô vừa đính kèm) */
 export async function duLieuNam(): Promise<KhgdData> {

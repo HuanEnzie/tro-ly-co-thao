@@ -273,6 +273,7 @@ export async function fillKhTuan(mau: ArrayBuffer, frame: WeekFrame, days: DayCo
     const digit = /Thứ\s*\d/i.test(text(p0[0]));
     setText(p0[0], digit ? `Thứ ${d.frame.thu}` : d.frame.thuTen);
     if (p0[1]) setText(p0[1], d.frame.ngay);
+    else tcs[0].kids.push(para(p0[0], d.frame.ngay)); // mẫu thiếu dòng ngày (vd hàng thứ sáu)
     // hoạt động học
     const hp = parasOf(tcs[ci.hoc]);
     const hocLines = [para(hp[0], d.sang.frame.ten), ...(d.sang.frame.loaiTiet ? [para(hp[1] ?? hp[0], d.sang.frame.loaiTiet)] : [])];

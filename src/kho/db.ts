@@ -126,6 +126,12 @@ export async function trichChu(ten: string, data: ArrayBuffer): Promise<{ text: 
 /** lưu một file thành bản mới trong kho; trả về bản đã lưu */
 export async function luuTaiLieu(ten: string, data: ArrayBuffer | Uint8Array, nguon: NguonTL): Promise<TaiLieu> {
   const ab = data instanceof Uint8Array ? (data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer) : data.slice(0);
+  // file máy tạo trùng tên bản cũ: thêm "-v2", "-v3"… để cô tải về không lẫn
+  if (nguon !== 'tai-len') {
+    const co = new Set((await dsTaiLieu()).map(t => t.ten));
+    const m = ten.match(/^(.*?)(\.[a-z0-9]+)$/i) ?? [ten, ten, ''];
+    for (let v = 2; co.has(ten); v++) ten = `${m[1]} -v${v}${m[2]}`;
+  }
   const { text, kieu: k0, tuan } = await trichChu(ten, ab);
   const kieu = k0 === 'khac' && nguon === 'tro-ly' ? 'van-ban' : k0;
   const tl: TaiLieu = { id: newId(), ten, loai: loaiOf(ten), kieu, tuan, kichThuoc: ab.byteLength, ngay: Date.now(), nguon, text, data: ab };

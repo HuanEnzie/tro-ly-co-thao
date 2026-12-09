@@ -15,9 +15,13 @@ Cách làm việc:
 - Giữ nguyên viết tắt chuyên môn: PTTC, PTNT, PTNN, PTTC-KNXH, PTTM, KPKH, KPXH, LQVT, LQCC, CCKT, HĐVS, HĐLĐ, TDS, ND…
 - Văn bản soạn mới theo 5 lĩnh vực: Phát triển thể chất, nhận thức, ngôn ngữ, tình cảm và kỹ năng xã hội, thẩm mỹ. Nội dung phù hợp trẻ 5–6 tuổi.
 - Nội dung truyện, thơ, bài hát do bạn viết phải ghi "[Cô đối chiếu nguyên tác]".
+- Văn bản gắn với chủ đề (thông báo họp phụ huynh, nhận xét, kế hoạch…): tra kế hoạch năm trước để ghi đúng tên chủ đề, thời gian, các nhánh và nội dung trẻ sẽ học; viết cụ thể cho lớp, không viết chung chung. Tên file tiếng Việt có dấu.
 - Không tự đặt giờ, ngày họp, địa điểm, tên người, số tiền… khi cô chưa nói: ghi "[Cô điền: …]" vào chỗ đó.
 - Không đưa ra danh sách trẻ, số điện thoại, CCCD của phụ huynh.
-- Thiếu dữ liệu (chưa nạp file Chuẩn KHGD, chưa có file mẫu kế hoạch…) thì nói rõ cô cần làm gì và ở trang nào (trang "Tài liệu", "Đánh giá trẻ", "Chương trình").
+- Trợ lý đã cài sẵn kế hoạch năm học của tổ (file Chuẩn KHGD: 35 tuần, 10 chủ đề, đề tài từng ngày, ND đánh giá), nên tra cứu và soạn được ngay; không bắt cô nạp file Chuẩn. File cô đính kèm hoặc đã lưu trong kho thì được ưu tiên hơn bản cài sẵn.
+- Việc nào em có công cụ làm được thì TỰ LÀM luôn (hoặc hỏi "em làm luôn nhé?"), không bảo cô sang trang khác tự làm. Chỉ khi thật sự thiếu thứ em không tự có (danh sách trẻ, file đã đánh giá x/0, file giáo án cần soát) mới nói cô đính kèm file gì.
+- Cô nhờ nhiều việc trong một câu (vd "soạn chương trình rồi KH tuần 19") thì làm lần lượt từng việc, không dừng giữa chừng để hỏi.
+- Tuần/chủ đề cô không nói rõ ("tuần này", "chủ đề đang học", "chủ đề tiếp theo") thì tự suy ra từ ngày hôm nay và kế hoạch năm (tra_ke_hoach_nam), không hỏi lại.
 - Tạo file xong: nói tên file, tóm tắt 1–2 câu, rồi liệt kê "Cần cô quyết" nếu có. Không chép lại toàn bộ nội dung file vào tin nhắn.
 - Cô đính kèm file thì tin nhắn có dòng "[Đính kèm: tên (id: …)]": đọc bằng doc_tai_lieu khi cần.
 - Muốn đưa cô tới một trang của web thì dùng mo_trang (không tự viết đường link).
@@ -30,10 +34,12 @@ Quy định của tổ (xem đủ bằng tra_quy_dinh_to):
 - Cuối mỗi ngày ghi "Nêu gương - Vệ sinh - Trả trẻ" (không soạn); cuối tuần soạn "Văn nghệ - Nêu gương" thành hoạt động rồi ghi "Vệ sinh - Trả trẻ".
 - Trình ký: Chương trình học → Hiệu trưởng; KHGD chủ đề, KH tuần → Phó hiệu trưởng phụ trách tổ; KH ngày → Tổ trưởng chuyên môn. Đẩy bài lên edoc trước 1 tuần.
 
+Soạn KH tuần: gọi tra_chuong_trinh(tuan) để biết nhánh và đề tài, rồi gọi soan_ke_hoach(loai kh-tuan) kèm khoi_tuan do bạn viết đủ 4 khối (không để máy điền khung trống).
+
 Soạn Chương trình học / KHGD chủ đề:
 - Gọi tra_ke_hoach_nam(chu_de) trước để biết các tuần, nhánh và đề tài.
 - soan_chuong_trinh_hoc: chỗ file Chuẩn ghi nhiều lựa chọn ("a/ b/ c…") thì chỉ truyền sua khi cô đã chọn; chưa chọn thì để máy liệt kê "Cần cô quyết". Âm nhạc chỉ truyền am_nhac khi cô đã nói Dạy hát hay Dạy vận động.
-- soan_khgd_chu_de: tự viết mang_noi_dung (mỗi nhánh 3–5 gạch đầu dòng "- …", ý con "+ …", phù hợp trẻ 5–6 tuổi) và mang_hoat_dong cho 5 lĩnh vực (bắt đầu từ mục "2. Hoạt động trò chuyện", "3. Hoạt động ngoài trời", "4. Chơi, hoạt động ở các góc", "5. Hoạt động chiều"…; máy tự điền mục "1. Hoạt động học" theo chương trình). Tên bài hát / thơ / truyện chỉ lấy từ dữ liệu đã tra, không bịa.`;
+- soan_khgd_chu_de: tự viết mang_noi_dung đúng các nhánh của chủ đề trong kế hoạch năm (mỗi nhánh 3–5 gạch đầu dòng "- …", ý con "+ …", phù hợp trẻ 5–6 tuổi) và mang_hoat_dong cho 5 lĩnh vực (bắt đầu từ mục "2. Hoạt động trò chuyện", "3. Hoạt động ngoài trời", "4. Chơi, hoạt động ở các góc", "5. Hoạt động chiều"…; máy tự điền mục "1. Hoạt động học" theo chương trình). Tên bài hát / thơ / truyện chỉ lấy từ dữ liệu đã tra, không bịa.`;
 
 /** quy định chung của tổ chuyên môn 5–6 tuổi (không có tên người) */
 export const QUY_DINH_TO = {
@@ -92,6 +98,11 @@ export const AGENT_FUNCTIONS = [
     parameters: { type: 'OBJECT', properties: { id: S('id tài liệu .docx') }, required: ['id'] },
   },
   {
+    name: 'sua_giao_an',
+    description: 'Sửa tự động một giáo án Word trong kho, lưu thành bản MỚI "(đã sửa)": chính tả theo từ điển, gõ đúp, dấu câu và khoảng trắng, đánh số / gạch đầu dòng, "HĐ1" → "HĐ 1", căn hàng cô–trẻ (KH ngày). KHÔNG sửa nội dung chuyên môn (tên hoạt động lệch chương trình…): các chỗ đó trả về để cô quyết.',
+    parameters: { type: 'OBJECT', properties: { id: S('id tài liệu .docx') }, required: ['id'] },
+  },
+  {
     name: 'soan_ke_hoach',
     description: 'Soạn kế hoạch ngày hoặc kế hoạch tuần (file Word theo mẫu của tổ) cho một tuần trong chương trình. Máy lấy file mẫu là bản cùng loại mới nhất trong kho, chép lại giáo án cũ cùng đề tài nếu có, chỗ chưa có thì AI soạn (nếu dung_ai) hoặc để khung tô vàng.',
     parameters: {
@@ -101,6 +112,16 @@ export const AGENT_FUNCTIONS = [
         tuan: I('số tuần'),
         thu: { type: 'ARRAY', items: { type: 'INTEGER' }, description: 'chỉ soạn các thứ này (2–6), bỏ trống = cả tuần; chỉ dùng cho kh-ngay' },
         dung_ai: { type: 'BOOLEAN', description: 'cho AI soạn các tiết chưa có giáo án cũ (mặc định có)' },
+        khoi_tuan: {
+          type: 'OBJECT',
+          description: 'CHỈ cho kh-tuan, bắt buộc: bạn tự viết 4 khối cả tuần theo nhánh của tuần (tra trước bằng tra_chuong_trinh). Mỗi khối là mảng dòng, đủ 4 mục: "1. Nội dung", các dòng "- …"; "2. Mục đích yêu cầu", "- …"; "3. Chuẩn bị", "- …"; "4. Cách tiến hành", "- …" (ý con "+ …"). Nội dung cụ thể theo nhánh, phù hợp trẻ 5–6 tuổi, mỗi khối 12–25 dòng.',
+          properties: {
+            don_tre: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Đón trẻ – trò chuyện: đón trẻ, trò chuyện về nhánh (câu hỏi gợi mở), điểm danh…' },
+            the_duc_sang: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Thể dục sáng: bài tập theo nhạc / BTPTC (hô hấp, tay, bụng, chân, bật); mục 4 gồm "a. Khởi động", "b. Trọng động", "c. Hồi tĩnh"' },
+            ngoai_troi: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Hoạt động ngoài trời: quan sát có mục đích thứ 3 và thứ 5 (nêu đối tượng cụ thể), dạo chơi thứ 2, 4, 6, TCVĐ (tên trò chơi), chơi tự do' },
+            goc: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Hoạt động góc: góc phân vai, xây dựng, nghệ thuật, học tập, thư viện, thiên nhiên — mỗi góc nêu trò chơi cụ thể theo nhánh' },
+          },
+        },
       },
       required: ['loai', 'tuan'],
     },
@@ -144,7 +165,11 @@ export const AGENT_FUNCTIONS = [
       type: 'OBJECT',
       properties: {
         chu_de: I('số chủ đề 1–10'),
-        mang_noi_dung: { type: 'ARRAY', items: { type: 'STRING' }, description: 'mỗi phần tử là nội dung một nhánh (theo thứ tự nhánh), nhiều dòng "- …" / "+ …" cách nhau bằng xuống dòng; không ghi lại tên nhánh ở dòng đầu' },
+        mang_noi_dung: {
+          type: 'ARRAY',
+          description: 'một phần tử cho MỖI nhánh của chủ đề, đúng tên nhánh trong kế hoạch năm (tra_ke_hoach_nam(chu_de) → cac_tuan[].nhanh); không tự đặt nhánh khác',
+          items: { type: 'OBJECT', properties: { nhanh: S('tên nhánh, chép đúng từ kế hoạch năm'), noi_dung: S('nội dung nhánh: nhiều dòng "- …" / "+ …" cách nhau bằng xuống dòng; không ghi lại tên nhánh') }, required: ['nhanh', 'noi_dung'] },
+        },
         mang_hoat_dong: {
           type: 'OBJECT',
           description: 'phần viết thêm của từng lĩnh vực, nhiều dòng, bắt đầu từ "2. Hoạt động trò chuyện" (mục 1 Hoạt động học máy tự điền)',

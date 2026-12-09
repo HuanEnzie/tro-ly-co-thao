@@ -25,6 +25,9 @@ export async function chayTroLy(start: ChatContent[], ctx: Omit<ToolCtx, 'onStat
     const r = await goiChat(contents, ctx.passcode);
     h.onQuota?.(r.used, r.limit);
     let parts = r.parts.filter(p => p.text || p.functionCall || p.thoughtSignature);
+    // model trả rỗng sau khi đã nói xong ở lượt trước (thường sau mo_trang): kết thúc êm, không báo lỗi
+    const daNoi = contents.slice(start.length).some(c => c.role === 'model' && c.parts.some(p => p.text?.trim()));
+    if (!parts.some(p => p.text?.trim() || p.functionCall) && daNoi && r.finish !== 'MAX_TOKENS' && r.finish !== 'SAFETY') break;
     if (!parts.some(p => p.text?.trim() || p.functionCall)) {
       const why = r.finish === 'MAX_TOKENS' ? 'câu trả lời quá dài' : r.finish === 'SAFETY' ? 'bị bộ lọc an toàn chặn' : 'không có nội dung';
       parts = [...parts, { text: `(Em chưa trả lời được: ${why}. Cô thử hỏi lại ngắn hơn nhé.)` }];
