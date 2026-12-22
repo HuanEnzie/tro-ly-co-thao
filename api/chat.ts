@@ -1,6 +1,7 @@
 /**
  * POST /api/chat — một lượt của trợ lý chat.
- *   { passcode, contents }            → { parts, model, used, limit }   (parts có thể là chữ hoặc lệnh gọi công cụ)
+ *   { passcode, contents, ngu_canh? } → { parts, model, used, limit }   (parts có thể là chữ hoặc lệnh gọi công cụ)
+ *   { …, stream: true }               → NDJSON: { d: "chữ" }… rồi { xong: { parts, … } } hoặc { loi }
  *   { passcode, task: 'soan-bai', user } → { text, model, used, limit } (máy soạn nhờ AI soạn một hoạt động, trả JSON)
  * GET /api/chat → { ready, passcode, used, limit }
  * Công cụ chạy ở trình duyệt (tài liệu của cô nằm ở máy cô); máy chủ chỉ giữ key Gemini và đếm lượt.
@@ -37,7 +38,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const raw = await request.text();
     if (raw.length > 900_000) return json(413, { error: 'Cuộc trò chuyện quá dài. Cô mở cuộc trò chuyện mới nhé.' });
-    const body = JSON.parse(raw || 'null') as { passcode?: string; contents?: unknown; task?: string; user?: string } | null;
+    const body = JSON.parse(raw || 'null') as { passcode?: string; contents?: unknown; task?: string; user?: string; stream?: boolean; ngu_canh?: string } | null;
     if (!body) return json(400, { error: 'Thiếu nội dung.' });
     if (process.env.APP_PASSCODE && body.passcode !== process.env.APP_PASSCODE) return json(401, { error: 'Sai mã truy cập.' });
     if (!geminiReady()) return json(503, { error: 'Máy chủ chưa cài key Gemini.' });
@@ -54,12 +55,31 @@ export async function POST(request: Request): Promise<Response> {
     if (!validContents(body.contents)) return json(400, { error: 'Nội dung trò chuyện không hợp lệ.' });
     counter.used++;
     const homNay = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10).split('-').reverse().join('/');
-    const r = await callGeminiChat({
-      system: `${AGENT_SYSTEM}\n\nHôm nay là ${homNay}.`,
+    const nguCanh = typeof body.ngu_canh === 'string' ? body.ngu_canh.slice(0, 1500) : '';
+    const req = {
+      system: `${AGENT_SYSTEM}\n\nHôm nay là ${homNay}.${nguCanh ? `\n\nLúc này:\n${nguCanh}` : ''}`,
       contents: body.contents,
       functions: AGENT_FUNCTIONS as unknown as Record<string, unknown>[],
-    });
-    return json(200, { parts: r.parts, model: r.model, finish: r.finish, used: counter.used, limit: limit() });
+    };
+    const used = counter.used;
+    if (body.stream) {
+      const ctrl = new AbortController();
+      const enc = new TextEncoder();
+      const st = new ReadableStream<Uint8Array>({
+        async start(c) {
+          const ghi = (x: unknown) => { try { c.enqueue(enc.encode(`${JSON.stringify(x)}\n`)); } catch { /* cô đã đóng trang */ } };
+          try {
+            const r = await callGeminiChat({ ...req, signal: ctrl.signal, onText: d => ghi({ d }) });
+            ghi({ xong: { parts: r.parts, model: r.model, finish: r.finish, used, limit: limit() } });
+          } catch (e) { ghi({ loi: (e as Error).message || 'Lỗi máy chủ.' }); }
+          try { c.close(); } catch { /* đã đóng */ }
+        },
+        cancel() { ctrl.abort(); },
+      });
+      return new Response(st, { headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', ...cors() } });
+    }
+    const r = await callGeminiChat(req);
+    return json(200, { parts: r.parts, model: r.model, finish: r.finish, used, limit: limit() });
   } catch (e) {
     const status = e instanceof ApiError ? e.status : 500;
     return json(status, { error: (e as Error).message || 'Lỗi máy chủ.' });

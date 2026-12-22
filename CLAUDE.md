@@ -7,3 +7,5 @@
 - Bộ tự sửa (`fixer.ts`) chỉ sửa lỗi chắc chắn (chính tả theo từ điển, dấu); không bao giờ tự sửa nội dung, tên tiết, ngày tháng.
 - Key Gemini chỉ ở máy chủ (`.env.local` / biến môi trường Vercel), gửi trong header; không đưa xuống trình duyệt, không in ra.
 - Không gửi dữ liệu học sinh/phụ huynh lên AI.
+- Trợ lý không được đọc danh sách trẻ, bảng đánh giá: mọi chữ lấy từ file phải qua `src/agent/rieng-tu.ts`.
+- Giao diện: một file `src/ui/app.css`; khung xem file là `.khung-xem` (đừng dùng tên lớp chung như `.xem`, `.nang` vì trùng với mức lỗi). Bề ngang đổi bố cục: 768 và 1100px. Sửa xong thì xem ở 375, 768, 1280.

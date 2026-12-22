@@ -1,37 +1,42 @@
-import { lazy, Suspense, useMemo } from 'react';
-import { countLevels } from './engine/checker';
-import Review from './ui/pages/Review';
-import { Compose, ProgramPage, Slides } from './ui/pages/Stubs';
-import Home from './ui/pages/Home';
-import DanhGia from './ui/pages/DanhGia';
-import { go, useRoute } from './ui/router';
-import { SessionProvider, useSession } from './ui/session';
+import { lazy, Suspense } from 'react';
+import { ChatProvider } from './ui/chat';
+import { LichProvider } from './ui/lich';
 import Shell from './ui/Shell';
+import CongCu from './ui/pages/CongCu';
+import TroLy from './ui/pages/TroLy';
+import { go, useRoute } from './ui/router';
+import { SessionProvider } from './ui/session';
 
-const TroLy = lazy(() => import('./ui/pages/TroLy'));
+const Review = lazy(() => import('./ui/pages/Review'));
+const Soan = lazy(() => import('./ui/pages/Soan'));
+const Slides = lazy(() => import('./ui/pages/SlidesPage'));
+const DanhGia = lazy(() => import('./ui/pages/DanhGia'));
 const Kho = lazy(() => import('./ui/pages/KhoPage'));
-const cho = <p className="note">Đang mở…</p>;
+const ProgramPage = lazy(() => import('./ui/pages/ProgramPage'));
 
 function Routes() {
   const route = useRoute();
-  const { items } = useSession();
-  // số lỗi nặng của các file đang mở, hiện trên mục Soát
-  const badge = useMemo(() => ({ soat: items.reduce((n, i) => n + countLevels(i.report.issues).nang, 0) }), [items]);
   return (
-    <Shell route={route} badge={badge}>
-      {route === 'tuan' && <Home />}
-      {route === 'soat' && <Review />}
-      {route === 'soan' && <Compose />}
-      {route === 'slide' && <Slides />}
-      {route === 'danh-gia' && <DanhGia />}
-      {route === 'tro-ly' && <Suspense fallback={cho}><TroLy /></Suspense>}
-      {route === 'thu-vien' && <Suspense fallback={cho}><Kho /></Suspense>}
-      {route === 'chuong-trinh' && <ProgramPage />}
+    <Shell route={route}>
+      <Suspense fallback={<p className="note trang">Đang mở…</p>}>
+        {route === 'tro-ly' && <TroLy />}
+        {route === 'thu-vien' && <Kho />}
+        {route === 'cong-cu' && <CongCu />}
+        {route === 'soat' && <Review />}
+        {route === 'soan' && <Soan />}
+        {route === 'slide' && <Slides />}
+        {route === 'danh-gia' && <DanhGia />}
+        {route === 'chuong-trinh' && <ProgramPage />}
+      </Suspense>
     </Shell>
   );
 }
 
 export default function App() {
-  // nạp file xong thì chuyển sang trang Soát & sửa
-  return <SessionProvider onFilesAdded={() => go('soat')}><Routes /></SessionProvider>;
+  // nạp file để soát xong thì chuyển sang trang Soát giáo án
+  return (
+    <SessionProvider onFilesAdded={() => go('soat')}>
+      <LichProvider><ChatProvider><Routes /></ChatProvider></LichProvider>
+    </SessionProvider>
+  );
 }

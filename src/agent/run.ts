@@ -13,16 +13,28 @@ export interface RunHooks {
   onUpdate: (c: ChatContent[]) => void;
   onStatus: (s: string) => void;
   onQuota?: (used: number, limit: number) => void;
-  /** trả true nếu cô bấm Dừng */
-  stopped?: () => boolean;
+  /** chữ trợ lý đang viết (rỗng = hết) */
+  onText?: (s: string) => void;
+  /** cô bấm Dừng */
+  signal?: AbortSignal;
+  nguCanh?: string;
 }
 
 export async function chayTroLy(start: ChatContent[], ctx: Omit<ToolCtx, 'onStatus'>, h: RunHooks): Promise<ChatContent[]> {
   let contents = start;
+  const dung = () => !!h.signal?.aborted;
   for (let vong = 0; vong < MAX_VONG; vong++) {
-    if (h.stopped?.()) break;
+    if (dung()) break;
     h.onStatus(vong ? 'Đang xem kết quả…' : 'Đang nghĩ…');
-    const r = await goiChat(contents, ctx.passcode);
+    let viet = '';
+    let r;
+    try {
+      r = await goiChat(contents, ctx.passcode, { nguCanh: h.nguCanh, signal: h.signal, onText: s => { viet = s; h.onText?.(s); } });
+    } catch (e) {
+      if (!dung()) throw e;
+      if (viet.trim()) { contents = [...contents, { role: 'model', parts: [{ text: viet }] }]; h.onUpdate(contents); }
+      break;
+    } finally { h.onText?.(''); }
     h.onQuota?.(r.used, r.limit);
     let parts = r.parts.filter(p => p.text || p.functionCall || p.thoughtSignature);
     // model trả rỗng sau khi đã nói xong ở lượt trước (thường sau mo_trang): kết thúc êm, không báo lỗi
@@ -40,15 +52,15 @@ export async function chayTroLy(start: ChatContent[], ctx: Omit<ToolCtx, 'onStat
     for (const c of calls) {
       const fc = c.functionCall as { name: string; args?: Record<string, unknown>; id?: string };
       h.onStatus(`${nhanCongCu(fc.name, fc.args)}…`);
-      const response = h.stopped?.() ? { loi: 'Cô đã bấm dừng.' } : await chayCongCu(fc.name, fc.args ?? {}, { ...ctx, onStatus: h.onStatus });
+      const response = dung() ? { loi: 'Cô đã bấm dừng.' } : await chayCongCu(fc.name, fc.args ?? {}, { ...ctx, signal: h.signal, onStatus: h.onStatus });
       out.push({ functionResponse: { name: fc.name, response, ...(fc.id ? { id: fc.id } : {}) } as ChatPart['functionResponse'] });
     }
     contents = [...contents, { role: 'user', parts: out }];
     h.onUpdate(contents);
   }
-  // nếu vòng cuối dừng ở kết quả công cụ (hết vòng / bấm dừng) thì thêm câu báo để lượt sau hợp lệ
-  if (contents[contents.length - 1]?.role === 'user' && contents[contents.length - 1].parts.some(p => p.functionResponse)) {
-    contents = [...contents, { role: 'model', parts: [{ text: 'Em dừng ở đây. Cô xem các bước bên trên, cần làm tiếp thì nhắn em.' }] }];
+  // dừng giữa chừng (hết vòng / bấm Dừng) thì thêm câu báo để lượt sau hợp lệ
+  if (contents[contents.length - 1]?.role === 'user') {
+    contents = [...contents, { role: 'model', parts: [{ text: dung() ? 'Em đã dừng. Cô nhắn tiếp khi cần.' : 'Em làm tới đây. Cô xem kết quả bên trên, cần làm tiếp thì nhắn em.' }] }];
     h.onUpdate(contents);
   }
   return contents;

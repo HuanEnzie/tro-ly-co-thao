@@ -140,6 +140,18 @@ export async function luuTaiLieu(ten: string, data: ArrayBuffer | Uint8Array, ng
   return tl;
 }
 
+/** ghi tiếp vào BẢN NHÁP sửa tay (bản sao do máy tạo khi cô sửa lần đầu); file gốc không bao giờ bị ghi */
+export async function capNhatNhap(id: string, data: ArrayBuffer): Promise<TaiLieu> {
+  const t = await layTaiLieu(id);
+  if (!t || !laNhap(t)) throw new Error('Chỉ ghi tiếp được vào bản sửa tay.');
+  const { text, kieu, tuan } = await trichChu(t.ten, data);
+  const moi: TaiLieu = { ...t, data: data.slice(0), text, kieu: kieu === 'khac' ? t.kieu : kieu, tuan: tuan ?? t.tuan, kichThuoc: data.byteLength, ngay: Date.now() };
+  await req((await store('docs', 'readwrite')).put(moi));
+  bao();
+  return moi;
+}
+export const laNhap = (t: Pick<TaiLieu, 'ten' | 'nguon'>) => t.nguon === 'soat' && / \(sửa tay\)( -v\d+)?\.docx$/.test(t.ten);
+
 /** lưu nhưng bỏ qua nếu kho đã có file cùng tên, cùng kích thước (nạp lại một file nhiều lần) */
 export async function luuNeuMoi(ten: string, data: ArrayBuffer | Uint8Array, nguon: NguonTL): Promise<TaiLieu | null> {
   const size = data.byteLength;
@@ -192,6 +204,36 @@ export async function dsChat(): Promise<CuocTroChuyen[]> {
 export async function luuChat(c: CuocTroChuyen) { await req((await store('chats', 'readwrite')).put(c)); }
 export async function xoaChat(id: string) { await req((await store('chats', 'readwrite')).delete(id)); }
 
+// ---------------------------------------------------------------- sao lưu, chuyển máy
+
+/** gói cả kho (file + hội thoại) thành một file .zip để cất hoặc mang sang máy khác */
+export async function saoLuu(): Promise<Blob> {
+  const { default: JSZip } = await import('jszip');
+  const z = new JSZip();
+  const docs = await tatCaTaiLieu();
+  for (const t of docs) z.file(`tai-lieu/${t.id}`, t.data);
+  z.file('kho.json', JSON.stringify({ ban: 1, luc: Date.now(), docs: docs.map(({ data: _d, ...r }) => r), chats: await dsChat() }));
+  return z.generateAsync({ type: 'blob', compression: 'STORE' });
+}
+/** thêm lại từ file sao lưu; file đã có trong kho thì bỏ qua, không ghi đè */
+export async function khoiPhuc(f: Blob): Promise<{ themFile: number; themChat: number; boQua: number }> {
+  const { default: JSZip } = await import('jszip');
+  const z = await JSZip.loadAsync(f).catch(() => null);
+  const meta = await z?.file('kho.json')?.async('string');
+  if (!z || !meta) throw new Error('Đây không phải file sao lưu của trợ lý.');
+  const k = JSON.parse(meta) as { docs: Omit<TaiLieu, 'data'>[]; chats: CuocTroChuyen[] };
+  const coDoc = new Set((await dsTaiLieu()).map(t => t.id)), coChat = new Set((await dsChat()).map(c => c.id));
+  let themFile = 0, themChat = 0, boQua = 0;
+  for (const t of k.docs) {
+    const data = await z.file(`tai-lieu/${t.id}`)?.async('arraybuffer');
+    if (coDoc.has(t.id) || !data) { boQua++; continue; }
+    await req((await store('docs', 'readwrite')).put({ ...t, data })); themFile++;
+  }
+  for (const c of k.chats) { if (coChat.has(c.id)) continue; await luuChat(c); themChat++; }
+  bao();
+  return { themFile, themChat, boQua };
+}
+
 // ---------------------------------------------------------------- tiện ích
 
 const MIME: Record<LoaiFile, string> = {
@@ -213,4 +255,4 @@ export const KIEU_TEN: Record<string, string> = {
   'kh-ngay': 'KH ngày', 'kh-tuan': 'KH tuần', 'chuong-trinh': 'Chương trình', danh: 'Đánh giá',
   'danh-gia': 'Đánh giá cuối CĐ', 'danh-gia-bo-sung': 'Đánh giá bổ sung', khgd: 'File Chuẩn KHGD', 'van-ban': 'Văn bản', khac: 'Khác',
 };
-export const NGUON_TEN: Record<NguonTL, string> = { 'tai-len': 'Cô tải lên', 'tro-ly': 'Trợ lý tạo', soan: 'Máy soạn', 'danh-gia': 'Trang Đánh giá', soat: 'Bản đã sửa' };
+export const NGUON_TEN: Record<NguonTL, string> = { 'tai-len': 'Cô đưa vào', 'tro-ly': 'Trợ lý viết', soan: 'Trợ lý soạn', 'danh-gia': 'Bảng đánh giá', soat: 'Bản đã sửa' };

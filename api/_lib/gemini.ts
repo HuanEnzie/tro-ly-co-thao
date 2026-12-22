@@ -15,6 +15,7 @@ const keyOf = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_
 export const geminiReady = () => !!keyOf();
 
 let preferred = 0;
+let doiLuc = 0; // lúc chuyển sang mô hình dự phòng
 
 export async function callGemini(req: {
   system: string;
@@ -97,62 +98,125 @@ export interface ChatPart {
 export interface ChatContent { role: 'user' | 'model'; parts: ChatPart[] }
 export interface ChatResult { parts: ChatPart[]; model: string; finish?: string; tokensIn: number; tokensOut: number }
 
+type GoiTra = { candidates?: { content?: { parts?: ChatPart[] }; finishReason?: string }[]; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number }; error?: { message?: string } };
+
+/** ghép các mẩu stream: chữ thường liền nhau gộp một phần; phần có thoughtSignature giữ riêng, nguyên vẹn */
+export function ghepParts(ds: ChatPart[]): ChatPart[] {
+  const out: ChatPart[] = [];
+  for (const p of ds) {
+    if (p.thought && !p.thoughtSignature) continue;
+    const cuoi = out[out.length - 1];
+    const thuong = (x?: ChatPart) => !!x && typeof x.text === 'string' && !x.thoughtSignature && !x.functionCall && !x.thought;
+    if (thuong(p) && thuong(cuoi)) cuoi.text += p.text!;
+    else if (p.text || p.functionCall || p.thoughtSignature) out.push({ ...p });
+  }
+  return out;
+}
+
 export async function callGeminiChat(req: {
   system: string;
   contents: ChatContent[];
   functions: Record<string, unknown>[];
   timeoutMs?: number;
+  /** có onText thì gọi kiểu stream, chữ ra tới đâu báo tới đó */
+  onText?: (chu: string) => void;
+  signal?: AbortSignal;
+  /** chờ bao lâu chưa có chữ thì gọi thêm mô hình dự phòng */
+  treMs?: number;
 }): Promise<ChatResult> {
   const key = keyOf();
   if (!key) throw new ApiError(503, 'Máy chủ chưa có key Gemini (GEMINI_API_KEY).');
   const list = models();
-  let lastError = 'Gemini không trả lời.';
-  for (let k = 0; k < list.length; k++) {
-    const i = (preferred + k) % list.length;
-    const model = list[i];
-    const thinking = model.startsWith('gemini-2.5') ? { thinkingBudget: 1024 } : { thinkingLevel: 'low' };
-    const body = {
-      systemInstruction: { parts: [{ text: req.system }] },
-      contents: req.contents,
-      tools: [{ functionDeclarations: req.functions }],
-      generationConfig: { temperature: 0.4, maxOutputTokens: 8192, thinkingConfig: thinking },
-    };
+  // đang tạm dùng mô hình dự phòng thì sau 10 phút thử lại mô hình chính
+  if (preferred && Date.now() - doiLuc > 600_000) preferred = 0;
+  const thuTu = list.map((_, k) => (preferred + k) % list.length);
+  const ctrls: AbortController[] = [];
+  const huyHet = () => ctrls.forEach(c => c.abort());
+  req.signal?.addEventListener('abort', huyHet);
+  let thang = -1; // lượt gọi có chữ đầu tiên: các lượt khác dừng, không đổi mô hình giữa chừng
+
+  /** gọi một mô hình; ném lỗi có dừng=true nếu đổi mô hình cũng vô ích */
+  const goi = async (luot: number): Promise<ChatResult> => {
+    const model = list[thuTu[luot]];
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), req.timeoutMs ?? 90_000);
-    let res: Response;
+    ctrls[luot] = ctrl;
+    const han = req.timeoutMs ?? 90_000;
+    let timer = setTimeout(() => ctrl.abort(), han);
+    const thinking = model.startsWith('gemini-2.5') ? { thinkingBudget: 1024 } : { thinkingLevel: 'low' };
     try {
-      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:${req.onText ? 'streamGenerateContent?alt=sse' : 'generateContent'}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify(body),
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: req.system }] },
+          contents: req.contents,
+          tools: [{ functionDeclarations: req.functions }],
+          generationConfig: { temperature: 0.4, maxOutputTokens: 16_384, thinkingConfig: { ...thinking, includeThoughts: true } },
+        }),
         signal: ctrl.signal,
       });
-    } catch (e) {
-      lastError = `Không gọi được Gemini (${(e as Error).name}${(e as { cause?: { code?: string } }).cause?.code ? ` ${(e as { cause?: { code?: string } }).cause!.code}` : ""}).`;
-      continue;
-    } finally {
-      clearTimeout(timer);
-    }
-    const data = (await res.json().catch(() => null)) as {
-      candidates?: { content?: { parts?: ChatPart[] }; finishReason?: string }[];
-      usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
-      error?: { message?: string };
-    } | null;
-    if (res.ok && data?.candidates?.length) {
-      preferred = i;
-      const c = data.candidates[0];
-      const u = data.usageMetadata ?? {};
-      return {
-        parts: (c.content?.parts ?? []).filter(p => !p.thought || p.thoughtSignature),
-        model,
-        finish: c.finishReason,
-        tokensIn: u.promptTokenCount ?? 0,
-        tokensOut: (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0),
+      const parts: ChatPart[] = [];
+      let finish: string | undefined, u: NonNullable<GoiTra['usageMetadata']> = {}, loi = '', co = false;
+      const nhan = (d: GoiTra | null) => {
+        if (!d) return;
+        if (d.error?.message) loi = d.error.message;
+        if (d.usageMetadata) u = d.usageMetadata;
+        const c = d.candidates?.[0];
+        if (!c) return;
+        co = true;
+        if (c.finishReason) finish = c.finishReason;
+        for (const p of c.content?.parts ?? []) {
+          if (thang < 0 && (p.text || p.functionCall)) { thang = luot; ctrls.forEach((x, i) => { if (i !== luot) x.abort(); }); }
+          if (p.thought) continue; // phần nghĩ chỉ để biết mô hình đang làm, không giữ
+          parts.push(p);
+          if (p.text && req.onText && thang === luot) req.onText(p.text);
+        }
       };
-    }
-    lastError = data?.error?.message ?? `Gemini lỗi ${res.status}.`;
-    // lỗi do chính hội thoại (400) thì đổi model cũng không khỏi, trừ khi model không hỗ trợ
-    if (![400, 404, 429, 500, 502, 503, 504].includes(res.status)) break;
-  }
-  throw new ApiError(502, /quota|exhausted|429/i.test(lastError) ? 'Gemini đang hết hạn mức (key miễn phí), thử lại sau.' : lastError);
+      if (res.ok && req.onText && res.body) {
+        const dec = new TextDecoder(), rd = res.body.getReader();
+        let buf = '';
+        for (;;) {
+          const { done, value } = await rd.read();
+          clearTimeout(timer); timer = setTimeout(() => ctrl.abort(), han);
+          buf += dec.decode(value, { stream: !done });
+          const ls = buf.split(/\r?\n/);
+          buf = done ? '' : ls.pop() ?? '';
+          for (const l of ls) if (l.startsWith('data:')) { try { nhan(JSON.parse(l.slice(5)) as GoiTra); } catch { /* mẩu lạ */ } }
+          if (done) break;
+        }
+      } else nhan((await res.json().catch(() => null)) as GoiTra | null);
+      if (res.ok && co && !loi) {
+        if (preferred !== thuTu[luot]) { preferred = thuTu[luot]; doiLuc = Date.now(); }
+        return { parts: ghepParts(parts), model, finish, tokensIn: u.promptTokenCount ?? 0, tokensOut: (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0) };
+      }
+      throw Object.assign(new Error(loi || `Gemini lỗi ${res.status}.`), { dung: ![200, 400, 404, 429, 500, 502, 503, 504].includes(res.status) });
+    } catch (e) {
+      if ('dung' in (e as object)) throw e;
+      const code = (e as { cause?: { code?: string } }).cause?.code;
+      throw new Error(`Không gọi được Gemini (${(e as Error).name}${code ? ` ${code}` : ''}).`);
+    } finally { clearTimeout(timer); }
+  };
+
+  try {
+    return await new Promise<ChatResult>((ok, hong) => {
+      let ke = 0, dang = 0, xong = false, hen: ReturnType<typeof setTimeout> | undefined;
+      const chay = () => {
+        clearTimeout(hen);
+        if (xong || ke >= list.length || req.signal?.aborted) return;
+        const luot = ke++;
+        dang++;
+        goi(luot).then(r => { xong = true; clearTimeout(hen); ok(r); }, (e: Error & { dung?: boolean }) => {
+          dang--;
+          if (xong || (thang >= 0 && thang !== luot)) return; // lượt thua cuộc bị dừng: không phải lỗi
+          if (req.signal?.aborted) { xong = true; clearTimeout(hen); hong(new ApiError(499, 'Đã dừng.')); return; }
+          if (e.dung || thang === luot || (!dang && ke >= list.length)) { xong = true; clearTimeout(hen); huyHet(); hong(new ApiError(502, /quota|exhausted|429/i.test(e.message) ? 'Gemini đang hết hạn mức, cô thử lại sau ít phút.' : /high demand|overloaded/i.test(e.message) ? 'Máy chủ AI đang quá tải, cô bấm Thử lại sau ít phút.' : e.message)); return; }
+          chay();
+        });
+        // mô hình này lâu quá chưa ra chữ: gọi thêm mô hình sau, ai có trước thì dùng
+        hen = setTimeout(() => { if (thang < 0) chay(); }, req.treMs ?? 8_000);
+      };
+      chay();
+      if (req.signal?.aborted) hong(new ApiError(499, 'Đã dừng.'));
+    });
+  } finally { req.signal?.removeEventListener('abort', huyHet); }
 }

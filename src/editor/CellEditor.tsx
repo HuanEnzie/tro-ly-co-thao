@@ -6,18 +6,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import DocPreview, { type CellRef, type PreviewFocus, type PreviewHighlight, type PreviewInfo } from './DocPreview';
 import { applyTextEdits, editsFromItems, listCells, readDocumentXml, type ApplyReport, type EditableCell } from './cell-edit';
+import { Icon } from '../ui/Icons';
 import './editor.css';
 
 export interface CellEditorProps {
   data: ArrayBuffer;
   fileName: string;
   /** gọi sau mỗi lần Lưu: file mới (ArrayBuffer) và tên đề nghị `<gốc> (sửa tay).docx` */
-  onChange?: (data: ArrayBuffer, fileName: string, report: ApplyReport) => void;
+  onChange?: (data: ArrayBuffer, fileName: string, report: ApplyReport) => void | Promise<void>;
   highlights?: PreviewHighlight[];
   focus?: PreviewFocus | null;
   /** mở khung sửa của ô này từ bên ngoài (vd bấm vào một lỗi trong danh sách); đổi `nonce` để mở lại */
   openCell?: (CellRef & { nonce?: number }) | null;
   onReady?: (info: PreviewInfo) => void;
+  /** ẩn thanh chọn ô / tải về (khung xem file đã có nút riêng) */
+  gon?: boolean;
 }
 
 interface Item { id: number; orig: number | null; text: string }
@@ -32,7 +35,7 @@ function saveBlob(data: ArrayBuffer, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-export default function CellEditor({ data, fileName, onChange, highlights, focus, openCell, onReady }: CellEditorProps) {
+export default function CellEditor({ data, fileName, onChange, highlights, focus, openCell, onReady, gon }: CellEditorProps) {
   const [current, setCurrent] = useState(data);
   const [cells, setCells] = useState<EditableCell[]>([]);
   const [sel, setSel] = useState<CellRef | null>(null);
@@ -58,16 +61,22 @@ export default function CellEditor({ data, fileName, onChange, highlights, focus
     setItems(cell ? cell.paras.map((p, i) => ({ id: nextId.current++, orig: i, text: p.text })) : []);
   }, [cell]);
 
-  const open = useCallback((c: CellRef) => { setSel({ tbl: c.tbl, row: c.row, cell: c.cell }); setMsg(''); }, []);
+  const chuaLuu = useRef(false);
+  const open = useCallback((c: CellRef) => {
+    if (chuaLuu.current && !window.confirm('Bỏ các chỗ vừa sửa trong ô này?')) return;
+    setSel({ tbl: c.tbl, row: c.row, cell: c.cell }); setMsg('');
+  }, []);
   useEffect(() => { if (openCell) open(openCell); }, [openCell, open]);
 
   const edits = useMemo(() => cell ? editsFromItems(cell, origTexts, items.map(i => ({ orig: i.orig, text: i.text }))) : [], [cell, origTexts, items]);
   const dirty = edits.length > 0;
+  useEffect(() => { chuaLuu.current = !!cell && dirty; }, [cell, dirty]);
 
   const close = () => { if (dirty && !window.confirm('Bỏ các chỗ vừa sửa trong ô này?')) return; setSel(null); };
+  const dong = useRef(close); dong.current = close;
   useEffect(() => {
     if (!sel) return;
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setSel(null); };
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') dong.current(); };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [sel]);
@@ -78,8 +87,9 @@ export default function CellEditor({ data, fileName, onChange, highlights, focus
     try {
       const { data: out, report } = await applyTextEdits(current, edits, { highlight: yellow });
       setCurrent(out); setModified(true);
-      onChange?.(out, editedName(fileName), report);
-      setMsg(`Đã lưu: sửa ${report.changedParas}, thêm ${report.inserted}, xóa ${report.removed} đoạn.`);
+      await onChange?.(out, editedName(fileName), report);
+      setMsg(gon ? 'Đã lưu vào bản sửa tay.' : `Đã lưu: sửa ${report.changedParas}, thêm ${report.inserted}, xóa ${report.removed} đoạn.`);
+      if (gon) setSel(null);
     } catch (e) { setMsg('Chưa lưu được: ' + (e as Error).message); }
     setBusy(false);
   };
@@ -98,7 +108,7 @@ export default function CellEditor({ data, fileName, onChange, highlights, focus
 
   return (
     <div className="ce-root">
-      <div className="ce-bar">
+      {!gon && <div className="ce-bar">
         <label className="ce-pick">
           <span>Chọn ô để sửa</span>
           <select value={sel ? `${sel.tbl}/${sel.row}/${sel.cell}` : ''} onChange={e => { const [t, r, c] = e.target.value.split('/').map(Number); if (e.target.value) open({ tbl: t, row: r, cell: c }); }}>
@@ -113,7 +123,7 @@ export default function CellEditor({ data, fileName, onChange, highlights, focus
         <label className="ce-check"><input type="checkbox" checked={yellow} onChange={e => setYellow(e.target.checked)} /> Tô vàng chỗ đã sửa</label>
         <button type="button" className="ce-btn" onClick={download} disabled={!modified} title={modified ? '' : 'Chưa có chỗ nào sửa tay'}>Tải bản sửa tay</button>
         <button type="button" className="ce-btn ce-ghost" onClick={toWord}>Mở bằng Word</button>
-      </div>
+      </div>}
       {msg && <p className="ce-msg" role="status">{msg}</p>}
 
       <div className={`ce-main ${cell ? 'ce-has-sheet' : ''}`}>
@@ -126,12 +136,12 @@ export default function CellEditor({ data, fileName, onChange, highlights, focus
               <header>
                 <div>
                   <strong>{cell.where}</strong>
-                  <small>Bảng {cell.tbl + 1} · hàng {cell.row + 1} · ô {cell.cell + 1} · {items.length} đoạn</small>
+                  <small>Mỗi khung là một dòng trong ô</small>
                 </div>
-                <button type="button" className="ce-x" onClick={close} aria-label="Đóng">✕</button>
+                <button type="button" className="ce-x" onClick={close} aria-label="Đóng"><Icon id="dong" /></button>
               </header>
               <div className="ce-list">
-                <button type="button" className="ce-add" onClick={() => addAfter(null)}>+ Thêm đoạn ở đầu</button>
+                <button type="button" className="ce-add" onClick={() => addAfter(null)}>Thêm dòng ở đầu</button>
                 {items.map((it, i) => (
                   <div key={it.id} className={`ce-item ${it.orig === null ? 'ce-new' : it.text !== origTexts[it.orig] ? 'ce-chg' : ''}`}>
                     <span className="ce-no">{i + 1}</span>
@@ -140,13 +150,13 @@ export default function CellEditor({ data, fileName, onChange, highlights, focus
                       rows={Math.max(1, Math.min(8, Math.ceil(it.text.length / 34) + it.text.split('\n').length - 1))}
                       placeholder="(dòng trống)"
                       onChange={e => setText(it.id, e.target.value)}
-                      aria-label={`Đoạn ${i + 1}`}
+                      aria-label={`Dòng ${i + 1}`}
                       spellCheck
                       lang="vi"
                     />
                     <div className="ce-ops">
-                      <button type="button" onClick={() => addAfter(it.id)} aria-label={`Thêm đoạn sau đoạn ${i + 1}`} title="Thêm đoạn bên dưới">＋</button>
-                      <button type="button" onClick={() => del(it.id)} aria-label={`Xóa đoạn ${i + 1}`} title="Xóa đoạn">🗑</button>
+                      <button type="button" onClick={() => addAfter(it.id)} aria-label={`Thêm dòng sau dòng ${i + 1}`} title="Thêm dòng bên dưới"><Icon id="them" size={18} /></button>
+                      <button type="button" onClick={() => del(it.id)} aria-label={`Xoá dòng ${i + 1}`} title="Xoá dòng"><Icon id="xoa" size={18} /></button>
                     </div>
                   </div>
                 ))}

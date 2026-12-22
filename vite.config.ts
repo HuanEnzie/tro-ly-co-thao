@@ -22,7 +22,8 @@ function devApi(): Plugin {
           const out: Response = await fn(request);
           res.statusCode = out.status;
           out.headers.forEach((v, k) => res.setHeader(k, v));
-          res.end(Buffer.from(await out.arrayBuffer()));
+          if (out.body) for await (const c of out.body as unknown as AsyncIterable<Uint8Array>) res.write(c); // chữ chạy dần như trên Vercel
+          res.end();
         } catch (e) {
           res.statusCode = 500;
           res.end(JSON.stringify({ error: (e as Error).message }));

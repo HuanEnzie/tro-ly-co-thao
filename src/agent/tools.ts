@@ -16,6 +16,7 @@ export interface ToolCtx {
   passcode: string;
   /** báo tiến độ (vd "Đang soạn Thứ ba…") */
   onStatus?: (s: string) => void;
+  signal?: AbortSignal;
 }
 type Args = Record<string, unknown>;
 type Out = Record<string, unknown>;
@@ -48,13 +49,15 @@ async function tim(a: Args): Promise<Out> {
 async function doc(a: Args): Promise<Out> {
   const t = await layTaiLieu(str(a.id));
   if (!t) throw new Error('Không có tài liệu này trong kho (id sai). Dùng tim_tai_lieu để lấy id.');
+  const { laDanhSachTre, cheSo } = await import('./rieng-tu');
+  if (laDanhSachTre(t) && !t.kieu.startsWith('danh-gia')) return { ten: t.ten, ghi_chu: 'File có danh sách trẻ hoặc thông tin phụ huynh nên trợ lý không đọc. Muốn dùng danh sách này để lập bảng đánh giá thì gọi công cụ lập bảng, máy tự lấy tên ngay trên máy cô.' };
   if (t.kieu.startsWith('danh-gia')) {
     return { ten: t.ten, ghi_chu: 'Bảng đánh giá có tên trẻ nên trợ lý không đọc chi tiết. Muốn làm bảng bổ sung thì dùng tao_bang_bo_sung với id này.' };
   }
   if (!t.text) return { ten: t.ten, ghi_chu: t.loai === 'pdf' ? 'File PDF: trợ lý chưa đọc được chữ trong PDF.' : 'Không đọc được chữ trong file này.' };
   const from = Math.max(0, num(a.tu_ky_tu) || 0);
   const part = t.text.slice(from, from + PAGE);
-  return { ten: t.ten, loai: KIEU_TEN[t.kieu] ?? t.kieu, tong_ky_tu: t.text.length, tu_ky_tu: from, con_tiep: from + PAGE < t.text.length ? from + PAGE : null, noi_dung: part };
+  return { ten: t.ten, loai: KIEU_TEN[t.kieu] ?? t.kieu, tong_ky_tu: t.text.length, tu_ky_tu: from, con_tiep: from + PAGE < t.text.length ? from + PAGE : null, noi_dung: cheSo(part) };
 }
 
 async function keHoachNam(a: Args): Promise<Out> {
@@ -97,12 +100,42 @@ async function chuongTrinh(a: Args, ctx: ToolCtx): Promise<Out> {
   return { nguon, chu_de: p.chuDe, tuan: w.tuan, nhanh: w.nhanh, thoi_gian: w.khoang.replace(/[()]/g, '').trim(), cac_ngay: Object.fromEntries(Object.entries(w.days).map(([k, v]) => [`thu_${k}`, v])) };
 }
 
+/** sửa chữ theo lời cô, ra bản mới "(đã sửa)" */
+async function suaNoiDung(a: Args): Promise<Out> {
+  const t = await layTaiLieu(str(a.id));
+  if (!t) throw new Error('Không có tài liệu này trong kho.');
+  if (t.loai !== 'docx') return { loi: 'Chỉ sửa được chữ trong file Word (.docx).' };
+  const ds = (Array.isArray(a.sua) ? (a.sua as Args[]) : []).map(x => ({ tim: str(x.tim), thay: str(x.thay), o: str(x.o) || undefined, tatCa: x.tat_ca === true }));
+  if (!ds.length) return { loi: 'Chưa nói sửa chỗ nào.' };
+  const { suaChuDocx } = await import('../editor/sua-chu');
+  const r = await suaChuDocx(t.data, ds, { highlight: true });
+  const duoc = r.kq.filter(k => k.soCho), hong = r.kq.filter(k => !k.soCho).map(k => ({ tim: k.tim, loi: k.loi, ...(k.cho.length ? { cac_cho: [...new Set(k.cho)].slice(0, 10) } : {}), ...(k.ganNhat ? { doan_giong_nhat: k.ganNhat } : {}) }));
+  if (!duoc.length) return { loi: 'Chưa sửa được chỗ nào.', khong_sua: hong };
+  let data: ArrayBuffer | Uint8Array = r.data, hang: string[] = [];
+  if (t.kieu === 'kh-ngay') { // chữ dài ngắn khác đi thì căn lại hàng cô – trẻ
+    try {
+      const { realignDocx } = await import('../engine/align');
+      const x = await realignDocx(t.data, r.data);
+      data = x.data; hang = x.unresolved;
+    } catch { /* bảng lạ: giữ bản vừa sửa */ }
+  }
+  const goc = t.ten.replace(/\.docx$/i, '').replace(/(\s*\((đã sửa|sửa tay)\))?(\s*-v\d+)?$/, '');
+  const f = await luuTaiLieu(`${goc} (đã sửa).docx`, data, 'soat');
+  return {
+    file: { id: f.id, ten: f.ten }, sua_tu: t.ten,
+    da_sua: duoc.map(k => ({ tim: k.tim, so_cho: k.soCho, cho: [...new Set(k.cho)].slice(0, 6) })),
+    ...(hong.length ? { khong_sua: hong } : {}),
+    ...(hang.length ? { can_co_xem: `Cột cô và cột trẻ đổi số dòng ở: ${hang.slice(0, 4).join('; ')} — cô xem lại cho thẳng hàng.` } : {}),
+    ghi_chu: 'Chữ mới được tô vàng để cô dễ nhìn.',
+  };
+}
+
 async function soat(a: Args, ctx: ToolCtx): Promise<Out> {
   const t = await layTaiLieu(str(a.id));
   if (!t) throw new Error('Không có tài liệu này trong kho.');
   if (t.loai !== 'docx') return { loi: 'Chỉ soát được file Word (.docx).' };
-  const { checkFile } = await import('../engine/checker');
-  const r = await checkFile(t.ten, t.data, ctx.program);
+  const { soatFile } = await import('./soat-tuan');
+  const r = await soatFile(t.ten, t.data, ctx.program);
   return {
     ten: t.ten,
     loai: KIEU_TEN[r.parsed.kind] ?? r.parsed.kind,
@@ -116,13 +149,13 @@ async function sua(a: Args, ctx: ToolCtx): Promise<Out> {
   const t = await layTaiLieu(str(a.id));
   if (!t) throw new Error('Không có tài liệu này trong kho.');
   if (t.loai !== 'docx') return { loi: 'Chỉ sửa được file Word (.docx).' };
-  const { checkFile } = await import('../engine/checker');
-  const truoc = await checkFile(t.ten, t.data, ctx.program);
+  const { soatFile } = await import('./soat-tuan');
+  const truoc = await soatFile(t.ten, t.data, ctx.program);
   const khNgay = truoc.parsed.kind === 'kh-ngay';
   const { runFixChain } = await import('../ui/fixchain');
   const r = await runFixChain(t.data, { hdSpace: khNgay, align: khNgay });
   const f = await luuTaiLieu(t.ten.replace(/\.docx$/i, ' (đã sửa).docx'), r.data, 'soat');
-  const sau = await checkFile(f.ten, f.data, ctx.program);
+  const sau = await soatFile(f.ten, f.data, ctx.program);
   return {
     file: { id: f.id, ten: f.ten },
     da_sua: r.changes.length,
@@ -173,7 +206,7 @@ async function soan(a: Args, ctx: ToolCtx): Promise<Out> {
     p,
     {
       tenThamKhao: [mau, ...thamKhao].filter(t => t.kieu === 'kh-ngay').map(t => t.ten),
-      generate: dungAi ? async req => { ctx.onStatus?.(`AI đang soạn hoạt động ${++dem}…`); return goiSoanBai(req.user, ctx.passcode); } : undefined,
+      generate: dungAi ? async req => { ctx.onStatus?.(`AI đang soạn hoạt động ${++dem}…`); return goiSoanBai(req.user, ctx.passcode, ctx.signal); } : undefined,
       khoiTuan: loai === 'kh-tuan' ? khoiTuan(a.khoi_tuan) : undefined,
     },
   );
@@ -264,6 +297,7 @@ export const ENGINES = {
   tra_chuong_trinh: { nhan: a => (a.tuan ? `Tra chương trình tuần ${a.tuan}` : 'Tra chương trình'), chay: chuongTrinh },
   soat_giao_an: { nhan: () => 'Soát giáo án', chay: soat },
   sua_giao_an: { nhan: () => 'Sửa tự động giáo án', chay: sua },
+  sua_noi_dung: { nhan: a => (Array.isArray(a.sua) && a.sua.length > 1 ? `Sửa ${a.sua.length} chỗ trong file` : 'Sửa chữ trong file'), chay: suaNoiDung },
   soan_ke_hoach: { nhan: a => `Soạn ${a.loai === 'kh-tuan' ? 'KH tuần' : 'KH ngày'} tuần ${a.tuan ?? '?'}`, chay: soan },
   tao_bang_danh_gia: { nhan: a => `Tạo bảng đánh giá chủ đề ${a.chu_de ?? '?'}`, chay: bangDanhGia },
   tao_bang_bo_sung: { nhan: () => 'Tạo bảng đánh giá bổ sung', chay: bangBoSung },

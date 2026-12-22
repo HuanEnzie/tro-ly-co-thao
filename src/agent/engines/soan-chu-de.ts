@@ -234,6 +234,7 @@ export async function chuongTrinhChoTuan(tuan: number, dangNap: Program): Promis
   const p = await readProgram(r.docx);
   if (!p) throw new Error('Không dựng được chương trình từ file Chuẩn.');
   p.chuDe = ten;
+  p.tuChuan = true;
   return {
     p, nguon: `dựng từ file Chuẩn (chưa có Chương trình học chủ đề ${ten} — nên soạn Chương trình học trước để các bản khớp nhau)`,
     canQuyet: r.canQuyet.filter(x => x.startsWith(`Tuần ${tuan},`) || x.startsWith(`Tuần ${tuan} `)),

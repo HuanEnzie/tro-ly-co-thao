@@ -1,9 +1,10 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { guardAi, parseAiJson } from '../ai/guard';
 import { userMessage } from '../ai/prompt';
-import { checkFile, checkMany, countLevels, dedupe, readProgram, sortIssues } from '../engine/checker';
+import { checkMany, countLevels, dedupe, readProgram, sortIssues } from '../engine/checker';
+import { soatFile } from '../agent/soat-tuan';
 import { alignIssues, ChainOptions, runFixChain } from './fixchain';
-import { luuNeuMoi } from '../kho/db';
+import { capNhatNhap, luuNeuMoi, luuTaiLieu } from '../kho/db';
 import { Program } from '../engine/types';
 import bundled from '../data/chuong-trinh.json';
 import { Item, Quota } from './types';
@@ -33,6 +34,8 @@ export interface Session {
   makeFixed: (it: Item, opt?: ChainOptions) => Promise<void>;
   /** thêm một file Word đã có trong bộ nhớ (bản sửa tay, bản máy soạn…) vào phiên và soát ngay */
   addBuffer: (name: string, data: ArrayBuffer | Uint8Array) => Promise<void>;
+  /** cô sửa tay một ô ở trang Soát: thay ngay trong danh sách, ghi vào một bản “(sửa tay)” duy nhất trong Tài liệu */
+  luuTay: (it: Item, name: string, data: ArrayBuffer) => Promise<void>;
   /** mở hộp chọn file Word (dùng ở nút “Soát file mới”) */
   pickFiles: () => void;
   pickProgram: () => void;
@@ -59,7 +62,7 @@ export function currentWeek(program: Program, now = new Date()): number | null {
 
 /** soát file; với KH ngày thêm các lỗi căn hàng/khớp cô–trẻ (mức "xem") */
 async function checkItem(name: string, data: ArrayBuffer, program: Program) {
-  const report = await checkFile(name, data, program);
+  const report = await soatFile(name, data, program);
   if (report.parsed.kind !== 'kh-ngay') return report;
   try {
     const extra = await alignIssues(data);
@@ -116,6 +119,13 @@ export function SessionProvider({ children, onFilesAdded }: { children: ReactNod
     await addNamed([{ name, data: ab }]);
   }, [addNamed]);
 
+  const luuTay = useCallback(async (it: Item, name: string, data: ArrayBuffer) => {
+    const kho = it.tay ? await capNhatNhap(it.tay, data) : await luuTaiLieu(name, data, 'soat');
+    const report = await checkItem(kho.ten, data, program);
+    const hash = await sha(data);
+    setItems(prev => relink(prev.map(x => (x.id === it.id ? { ...x, tay: kho.id, name: kho.ten, data, hash, report, ai: undefined, fixed: undefined } : x))));
+  }, [program]);
+
   const loadProgram = useCallback(async (f: File) => {
     const p = await readProgram(await f.arrayBuffer());
     if (!p || !p.weeks.length) { alert('Không đọc được bảng chương trình trong file này.'); return; }
@@ -160,9 +170,9 @@ export function SessionProvider({ children, onFilesAdded }: { children: ReactNod
   const setPasscode = useCallback((v: string) => { setPass(v); save(PASS_KEY, v); }, []);
 
   const value = useMemo<Session>(() => ({
-    program, items, busy, quota, passcode, setPasscode, week, setWeek, activeId, setActiveId, addFiles, removeItem, loadProgram, runAi, makeFixed, addBuffer,
+    program, items, busy, quota, passcode, setPasscode, week, setWeek, activeId, setActiveId, addFiles, removeItem, loadProgram, runAi, makeFixed, addBuffer, luuTay,
     pickFiles: () => fileRef.current?.click(), pickProgram: () => progRef.current?.click(),
-  }), [program, items, busy, quota, passcode, setPasscode, week, activeId, addFiles, removeItem, loadProgram, runAi, makeFixed, addBuffer]);
+  }), [program, items, busy, quota, passcode, setPasscode, week, activeId, addFiles, removeItem, loadProgram, runAi, makeFixed, addBuffer, luuTay]);
 
   return (
     <Ctx.Provider value={value}>

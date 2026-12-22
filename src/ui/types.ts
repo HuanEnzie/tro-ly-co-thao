@@ -9,6 +9,8 @@ export interface Item {
   name: string;
   data: ArrayBuffer;
   hash: string;
+  /** id bản “(sửa tay)” trong Tài liệu, có sau lần sửa tay đầu tiên */
+  tay?: string;
   report: Report;
   ai?: { issues: Issue[]; dropped: number; model: string };
   aiBusy?: boolean;

@@ -109,7 +109,15 @@ export default function DocPreview({ data, highlights, focus, onSelectCell, sele
           const td = el?.closest('td');
           if (td) { td.setAttribute('data-cell', cellKey(c)); td.classList.add('dp-editable'); cm++; }
         }
-        natural.current = Math.max(0, ...Array.from(b.querySelectorAll<HTMLElement>('section.docx')).map(s => s.offsetWidth));
+        // bề ngang thật: bảng của giáo án thường tràn quá lề phải của trang
+        b.style.setProperty('zoom', '1');
+        natural.current = Math.max(0, ...Array.from(b.querySelectorAll<HTMLElement>('section.docx')).map(s => {
+          const l = s.getBoundingClientRect().left;
+          return Math.max(s.offsetWidth, ...Array.from(s.querySelectorAll('table')).map(t => t.getBoundingClientRect().right - l + 12));
+        }));
+        // khung hẹp (điện thoại): mở ở cỡ đọc được, kéo ngang để xem; “Vừa khung” để thấy cả trang
+        const vua = (host.current?.clientWidth ?? 0) / natural.current;
+        if (vua > 0 && vua < 0.45 && host.current!.clientWidth < 600) setBoost(b0 => (b0 === 1 ? Math.min(4, Math.round(6.5 / vua) / 10) : b0));
         const stat = alignStats(Array.from(b.querySelectorAll('article p')).map(p => p.textContent ?? ''), texts);
         setReady(n => n + 1);
         setBusy(false);
@@ -202,7 +210,7 @@ export default function DocPreview({ data, highlights, focus, onSelectCell, sele
         <button type="button" onClick={() => setBoost(v => Math.min(4, +(v + 0.5).toFixed(1)))} disabled={boost >= 4} aria-label="Phóng to">+</button>
       </div>
       <div className="dp-host" ref={host} onClick={onClick}>
-        {busy && !error && <div className="dp-status" role="status">Đang vẽ bản xem trước…</div>}
+        {busy && !error && <div className="dp-status" role="status">Đang mở file…</div>}
         {error && <div className="dp-status dp-error" role="alert">{error}</div>}
         <div className="dp-style" ref={style} />
         <div className="dp-body" ref={body} />

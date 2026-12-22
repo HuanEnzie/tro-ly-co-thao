@@ -50,7 +50,7 @@ const dec = (s: string) =>
 
 const MARK_ON = '', MARK_OFF = '';
 
-function findClose(xml: string, tag: string, from: number): { end: number; after: number } | null {
+export function findClose(xml: string, tag: string, from: number): { end: number; after: number } | null {
   let depth = 1;
   const re = new RegExp(`<(/?)${tag}\\b[^>]*?(/?)>`, 'g');
   re.lastIndex = from;
@@ -253,7 +253,7 @@ function makeRun(rPr: string, text: string, highlight: boolean): string {
 }
 
 /** đoạn mới dựa trên đoạn mẫu (cùng pPr và định dạng chữ) */
-function newParagraph(anchor: string, text: string, highlight: boolean): string {
+export function newParagraph(anchor: string, text: string, highlight: boolean): string {
   return `<w:p>${pPrOf(anchor).xml}${makeRun(templateRPr(anchor), text, highlight)}</w:p>`;
 }
 

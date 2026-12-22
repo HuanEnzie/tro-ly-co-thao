@@ -34,6 +34,13 @@ export function compareName(doc: string, prog: string): { level: 'ok' | 'xem' | 
   return { level: soft ? 'xem' : 'nang', missing, extra };
 }
 
+/** chương trình dựng từ file Chuẩn: chữ của kế hoạch không có trong lựa chọn nào của ô (rỗng = khớp một lựa chọn) */
+export function ngoaiLuaChon(doc: string, prog: string): string[] {
+  const gom = (s: string) => new Set(coreTokens(s.replace(/[/…;[\]]/g, ' ')));
+  const p = gom(prog), d = gom(doc);
+  return [...d].filter(w => !p.has(w) && !SOFT.has(w));
+}
+
 const firstLine = (s: string) => s.split('\n')[0].replace(/^[-+]\s*/, '').trim();
 
 export function programWeek(prog: Program | null, tuan: number | null): ProgramWeek | null {
@@ -99,6 +106,13 @@ export function checkProgram(p: ParsedDoc, prog: Program | null): Issue[] {
       const progFirst = firstLine(progName.split('\n').filter(l => !isRoutineLine(l)).join('\n') || progName);
       if (!docName.trim()) {
         if (buoi === 'sáng') add({ rule: 'chuong-trinh.ten-tiet', level: 'nang', where: `${where} – ${buoi}`, message: `Chưa có tên hoạt động. Chương trình: “${progFirst}”.` });
+        continue;
+      }
+      if (prog!.tuChuan) {
+        if (buoi === 'chiều') continue; // file Chuẩn không có buổi chiều; HĐVS / HĐLĐ đã có luật tuần lẻ – chẵn
+        const la = compareName(docName, progName).code, thua = ngoaiLuaChon(docName, progName);
+        if (la) add({ rule: 'chuong-trinh.ten-tiet', level: 'nang', where: `${where} – ${buoi}`, found: docName.replace(/\n/g, ' / '), message: `Lệch lĩnh vực: ${la.replace('chương trình', 'file Chuẩn')}.`, fix: progFirst });
+        else if (thua.length) add({ rule: 'chuong-trinh.ten-tiet', level: 'xem', where: `${where} – ${buoi}`, found: docName.replace(/\n/g, ' / '), message: `Đề tài không có trong các lựa chọn của file Chuẩn (khác chữ “${thua.join(' ')}”). File Chuẩn ghi: “${progFirst}”.` });
         continue;
       }
       const c = compareName(docName, progName);

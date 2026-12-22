@@ -1,26 +1,14 @@
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { countLevels, sortIssues } from '../../engine/checker';
 import { Issue, KIND_LABEL } from '../../engine/types';
 import FixPanel from '../review/FixPanel';
 import IssueGroups from '../review/IssueGroups';
-import ParsedPreview from '../review/ParsedPreview';
-import { href } from '../router';
+import { Icon } from '../Icons';
+import { useMedia } from '../router';
 import { useSession } from '../session';
-import { slots } from '../slots';
 import { Item } from '../types';
 
-function useWide() {
-  const q = '(min-width: 1000px)'; // cùng mốc với @media của .work trong styles.css
-  const [w, setW] = useState(() => window.matchMedia(q).matches);
-  useEffect(() => {
-    const m = window.matchMedia(q), on = () => setW(m.matches);
-    on();
-    m.addEventListener('change', on);
-    window.addEventListener('resize', on);
-    return () => { m.removeEventListener('change', on); window.removeEventListener('resize', on); };
-  }, []);
-  return w;
-}
+const Preview = lazy(() => import('../review/EditablePreview'));
 
 type Tab = 'can' | 'chinh-ta';
 
@@ -30,21 +18,21 @@ export default function Review() {
   const it = items.find(x => x.id === activeId) ?? items[0] ?? null;
 
   if (!it) return (
-    <div className="empty-page"
+    <div className="trang"
       onDragOver={e => { e.preventDefault(); setDrag(true); }}
       onDragLeave={() => setDrag(false)}
       onDrop={e => { e.preventDefault(); setDrag(false); void addFiles(e.dataTransfer.files); }}>
+      <header className="trang-dau"><h1>Soát giáo án</h1><p>Em đối chiếu với chương trình, tìm lỗi rồi sửa sẵn vào một bản mới. File gốc giữ nguyên.</p></header>
       <section className={`bigdrop ${drag ? 'over' : ''}`} onClick={pickFiles} role="button" tabIndex={0}
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickFiles(); } }}>
-        <strong>Chưa có file nào</strong>
-        <span>Kéo file Word vào đây, hoặc <u>bấm để chọn file</u></span>
+        <strong>Chọn giáo án cần soát</strong>
+        <span>File Word (.docx). Trên máy tính cô kéo thả vào đây cũng được.</span>
       </section>
-      <p className="note center"><a href={href('tuan')}>Về trang đầu</a></p>
     </div>
   );
 
   return (
-    <div className="stack"
+    <div className="trang het"
       onDragOver={e => { e.preventDefault(); }}
       onDrop={e => { e.preventDefault(); void addFiles(e.dataTransfer.files); }}>
       {items.length > 1 && (
@@ -63,29 +51,29 @@ export default function Review() {
 interface AiCtl { ready: boolean; used: number; limit: number; needPass: boolean; passcode: string; setPasscode: (v: string) => void; run: () => void }
 
 function Doc({ it, ai, onMore, onRemove }: { it: Item; ai: AiCtl | null; onMore: () => void; onRemove: () => void }) {
-  const wide = useWide();
+  const wide = useMedia('(min-width: 1000px)'); // cùng mốc với .work trong app.css
+  const [mo, setMo] = useState(false);
   const [active, setActive] = useState<Issue | null>(null);
   const [pickN, setPickN] = useState(0);
-  const pick = (i: Issue) => { setActive(i); setPickN(n => n + 1); };
+  const pick = (i: Issue) => { setActive(i); setPickN(n => n + 1); if (!wide) setMo(true); };
   const all = useMemo(() => sortIssues([...it.report.issues, ...(it.ai?.issues ?? [])]), [it]);
   const c = countLevels(all);
   const can = all.filter(i => i.level !== 'chinh-ta');
   const ct = all.filter(i => i.level === 'chinh-ta');
   const [tab, setTab] = useState<Tab>(can.length ? 'can' : 'chinh-ta');
   const p = it.report.parsed;
-  const Preview = slots.preview ?? ParsedPreview;
-  const preview = <Suspense fallback={<p className="note">Đang mở file…</p>}><Preview item={it} activeIssue={active} pickNonce={pickN} onPickIssue={pick} /></Suspense>;
+  const preview = <Suspense fallback={<p className="note">Đang mở file…</p>}><Preview item={it} activeIssue={active} pickNonce={pickN} /></Suspense>;
 
   return (
     <>
       <header className="rhead">
         <div className="rname">
           <h1>{it.name}</h1>
-          <p className="meta">{KIND_LABEL[p.kind]}{p.tuan ? ` · tuần ${p.tuan}` : ''}{p.kind === 'kh-ngay' ? ` · ${p.days.length} ngày` : ''}</p>
+          <p className="meta">{KIND_LABEL[p.kind]}{p.tuan ? `, tuần ${p.tuan}` : ''}{p.kind === 'kh-ngay' ? `, ${p.days.length} ngày` : ''}</p>
         </div>
         <div className="rbtns">
-          <button className="btn ghost sm" onClick={onMore}>Soát file khác</button>
-          <button className="btn ghost sm" onClick={onRemove}>Đóng file</button>
+          <button className="btn nho" onClick={onMore}>Soát file khác</button>
+          <button className="btn nho" onClick={onRemove}>Đóng file</button>
         </div>
       </header>
 
@@ -113,24 +101,26 @@ function Doc({ it, ai, onMore, onRemove }: { it: Item; ai: AiCtl | null; onMore:
             <div className="aibox">
               <div>
                 <b>Soát nội dung bằng AI</b>
-                <p className="note">{ai.ready ? `Đọc mục đích, chuẩn bị, cách tiến hành. Hôm nay đã dùng ${ai.used}/${ai.limit} lượt.` : 'Chưa bật (máy chủ chưa có key Gemini).'}</p>
+                <p className="note">{ai.ready ? `Đọc mục đích, chuẩn bị, cách tiến hành. Hôm nay đã dùng ${ai.used}/${ai.limit} lượt.` : 'Chưa bật (máy chủ chưa cài khóa AI).'}</p>
                 {it.aiError && <p className="err">{it.aiError}</p>}
               </div>
               {ai.needPass && ai.ready && !it.ai && <input className="pass" placeholder="Mã truy cập" value={ai.passcode} onChange={e => ai.setPasscode(e.target.value)} />}
-              <button className="btn sm" onClick={ai.run} disabled={!ai.ready || it.aiBusy || !!it.ai}>
+              <button className="btn nho" onClick={ai.run} disabled={!ai.ready || it.aiBusy || !!it.ai}>
                 {it.aiBusy ? 'Đang đọc…' : it.ai ? 'Đã soát' : 'Soát bằng AI'}
               </button>
             </div>
           )}
         </section>
 
-        {wide ? <aside className="col-prev" data-slot="preview"><div className={`preview-box ${slots.preview ? 'has-editor' : ''}`}>{preview}</div></aside> : (
-          <details className="preview-m" data-slot="preview">
-            <summary>Mở file để xem và sửa tay</summary>
-            {preview}
-          </details>
-        )}
+        {wide && <aside className="col-prev">{preview}</aside>}
       </div>
+      {!wide && <button className="btn mo-file" onClick={() => setMo(true)}>Mở file để xem và sửa tay</button>}
+      {!wide && mo && (
+        <div className="khung-xem xem-soat" role="dialog" aria-label={`Xem file ${it.name}`}>
+          <header><div className="xem-ten"><b>{active ? active.message : it.name}</b></div><button className="nut-o" onClick={() => setMo(false)} aria-label="Đóng file"><Icon id="dong" /></button></header>
+          <div className="xem-than">{preview}</div>
+        </div>
+      )}
     </>
   );
 }

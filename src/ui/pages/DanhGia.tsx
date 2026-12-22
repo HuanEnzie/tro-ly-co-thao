@@ -3,6 +3,7 @@ import type { KetQuaCd } from '../../danhgia/bo-sung';
 import { fmtNgay, KhgdData, LINH_VUC_TEN } from '../../khgd/types';
 import { load, save } from '../storage';
 import { luuNeuMoi, luuTaiLieu } from '../../kho/db';
+import { moFile } from '../router';
 
 /** lưu một bản vào kho tài liệu (lỗi lưu không làm hỏng việc tải về) */
 const vaoKho = (p: Promise<unknown>) => { p.catch(() => undefined); };
@@ -24,6 +25,9 @@ function download(buf: ArrayBuffer, name: string) {
   a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   return { url, name };
 }
+
+interface Xong { url: string; name: string; id?: string }
+const DaTai = ({ d }: { d: Xong }) => <p className="tot" role="status">Đã tải <a href={d.url} download={d.name}>{d.name}</a>{d.id && <button className="btn nho" onClick={() => moFile(d.id!)}>Xem</button>}</p>;
 
 /** ô chọn file: bấm hoặc kéo thả */
 function Drop({ title, hint, busy, onFile, big }: { title: string; hint: string; busy?: boolean; onFile: (f: File) => void; big?: boolean }) {
@@ -49,6 +53,8 @@ export default function DanhGia() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState('');
 
+  // chưa nạp file Chuẩn riêng: dùng bản cài sẵn (hoặc bản cô để trong Tài liệu)
+  useEffect(() => { if (!data) import('../../agent/engines/soan-chu-de').then(m => m.duLieuNam()).then(setData).catch(e => setErr((e as Error).message)); }, [data]);
   useEffect(() => save(K_TRE, tre), [tre]);
   useEffect(() => save(K_CFG, cfg), [cfg]);
 
@@ -64,22 +70,22 @@ export default function DanhGia() {
   }
 
   return (
-    <div className="home dg">
-      <header className="hello">
-        <h1>Bảng đánh giá trẻ</h1>
-        <p className="sub">Bảng cuối chủ đề và bảng bổ sung trẻ chưa đạt, theo đúng mẫu cô đã nộp. File chỉ xử lý trong trình duyệt của cô.</p>
+    <div className="trang dg">
+      <header className="trang-dau">
+        <h1>Đánh giá trẻ</h1>
+        <p>Đúng mẫu cô đã nộp. Tên trẻ chỉ nằm trong máy này, không gửi lên mạng.</p>
       </header>
       {err && <p className="err" role="alert">{err}</p>}
 
       {!data ? (
-        <Drop big title="Chọn file Chuẩn KHGD của tổ" hint="File “Chuẩn-5T.KHGD+ Phiếu ĐG…”. Kéo vào đây, hoặc" busy={busy === 'chuan'} onFile={docChuan} />
+        <Drop big title="Chọn file Chuẩn KHGD của tổ" hint="File Excel “Chuẩn-5T.KHGD+ Phiếu ĐG…”. Kéo vào đây hoặc" busy={busy === 'chuan'} onFile={docChuan} />
       ) : (
         <>
-          <FileChuan data={data} onDoi={docChuan} busy={busy === 'chuan'} />
           <CuoiCd data={data} tre={tre} setTre={setTre} setErr={setErr} />
         </>
       )}
       <BoSung tre={tre} cfg={cfg} setCfg={setCfg} setErr={setErr} />
+      {data && <FileChuan data={data} onDoi={docChuan} busy={busy === 'chuan'} />}
     </div>
   );
 }
@@ -88,18 +94,18 @@ function FileChuan({ data, onDoi, busy }: { data: KhgdData; onDoi: (f: File) => 
   const inp = useRef<HTMLInputElement>(null);
   const loi = data.lech.filter(l => l.muc === 'loi'), xem = data.lech.filter(l => l.muc === 'xem');
   return (
-    <section className="block">
+    <section className="khoi">
       <div className="dg-row">
         <div className="dg-grow">
           <b>File Chuẩn: {data.tenFile}</b>
-          <p className="note">Năm học {data.namHoc} · {data.chuDe.length} chủ đề · {Object.keys(data.nd).length} nội dung đánh giá · {data.tuan.length} tuần</p>
+          <p className="note">Năm học {data.namHoc}, {data.chuDe.length} chủ đề, {Object.keys(data.nd).length} nội dung đánh giá, {data.tuan.length} tuần</p>
         </div>
-        <button className="btn sm" onClick={() => inp.current?.click()} disabled={busy}>{busy ? 'Đang đọc…' : 'Đổi file'}</button>
+        <button className="btn nho" onClick={() => inp.current?.click()} disabled={busy}>{busy ? 'Đang đọc…' : 'Đổi file'}</button>
         <input ref={inp} type="file" accept=".xlsx" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onDoi(f); }} />
       </div>
       {data.lech.length > 0 && (
         <details className="dg-lech">
-          <summary><span className={loi.length ? 't-xem' : ''}>File Chuẩn có {loi.length} chỗ lệch{xem.length ? `, ${xem.length} chỗ nên xem` : ''}</span> <span className="note">máy không tự sửa, cô quyết</span></summary>
+          <summary><span className={loi.length ? 't-xem' : ''}>File Chuẩn có {loi.length} chỗ lệch{xem.length ? `, ${xem.length} chỗ nên xem` : ''}</span> <span className="note">em không tự sửa, cô quyết</span></summary>
           <ul>
             {[...loi, ...xem].map((l, i) => <li key={i} className={l.muc}><b>{l.noi}:</b> {l.chiTiet}</li>)}
           </ul>
@@ -116,7 +122,7 @@ function CuoiCd({ data, tre, setTre, setErr }: { data: KhgdData; tre: string[]; 
   });
   const c = data.chuDe.find(x => x.so === so) ?? data.chuDe[0];
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ url: string; name: string } | null>(null);
+  const [done, setDone] = useState<Xong | null>(null);
   const [text, setText] = useState(() => tre.join('\n'));
   const [openDs, setOpenDs] = useState(tre.length === 0);
   const dsInp = useRef<HTMLInputElement>(null);
@@ -139,18 +145,18 @@ function CuoiCd({ data, tre, setTre, setErr }: { data: KhgdData; tre: string[]; 
     try {
       const m = await import('../../danhgia/cuoi-cd');
       const buf = asBuf(await m.buildCuoiCd(data, c.so, tre));
-      setDone(download(buf, m.tenFileCuoiCd(c)));
-      vaoKho(luuTaiLieu(m.tenFileCuoiCd(c), buf, 'danh-gia'));
+      const f = await luuTaiLieu(m.tenFileCuoiCd(c), buf, 'danh-gia').catch(() => null);
+      setDone({ ...download(buf, m.tenFileCuoiCd(c)), id: f?.id });
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   }
 
   return (
-    <section className="block" aria-labelledby="dg1">
-      <h2 id="dg1">1. Bảng đánh giá cuối chủ đề</h2>
+    <section className="khoi" aria-labelledby="dg1">
+      <h2 id="dg1">Bảng cuối chủ đề</h2>
       <label className="field">
         <span>Chủ đề</span>
         <select value={c.so} onChange={e => setSo(+e.target.value)}>
-          {data.chuDe.map(x => <option key={x.so} value={x.so}>Chủ đề {x.so}: {x.ten} · tuần {x.tuanTu}–{x.tuanDen} · {fmtNgay(x.tu)} → {fmtNgay(x.den)}</option>)}
+          {data.chuDe.map(x => <option key={x.so} value={x.so}>Chủ đề {x.so}: {x.ten}, tuần {x.tuanTu} đến {x.tuanDen} ({fmtNgay(x.tu)} đến {fmtNgay(x.den)})</option>)}
         </select>
       </label>
       <details className="dg-nd">
@@ -169,7 +175,7 @@ function CuoiCd({ data, tre, setTre, setErr }: { data: KhgdData; tre: string[]; 
           <textarea rows={10} value={text} onChange={e => apDung(e.target.value)} placeholder={'Nguyễn Văn A\nTrần Thị B\n…'} />
         </label>
         <div className="dg-row">
-          <button className="btn sm" onClick={() => dsInp.current?.click()}>Lấy từ file danh sách lớp (.xlsx)</button>
+          <button className="btn nho" onClick={() => dsInp.current?.click()}>Lấy từ file danh sách lớp (.xlsx)</button>
           <input ref={dsInp} type="file" accept=".xlsx" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void layTuFile(f); }} />
         </div>
         <p className="note">Chỉ lấy cột họ tên, lưu trong trình duyệt của máy này. Cháu nào thiếu trong file thì cô gõ thêm vào đúng chỗ.</p>
@@ -177,9 +183,9 @@ function CuoiCd({ data, tre, setTre, setErr }: { data: KhgdData; tre: string[]; 
 
       <div className="fixtop">
         <p className="note">Ô đánh giá để trống, cô ghi x (đạt) hoặc 0 (chưa đạt). Có sẵn công thức Đạt, Chưa đạt, Tổng số, Tỉ lệ %.</p>
-        <button className="btn primary big" onClick={tai} disabled={busy || !tre.length}>{busy ? 'Đang tạo…' : 'Tải bảng đánh giá'}</button>
+        <button className="btn primary" onClick={tai} disabled={busy || !tre.length}>{busy ? 'Đang tạo…' : 'Tải bảng đánh giá'}</button>
       </div>
-      {done && <p className="done">Đã tải <a href={done.url} download={done.name}>{done.name}</a></p>}
+      {done && <DaTai d={done} />}
     </section>
   );
 }
@@ -189,7 +195,7 @@ function BoSung({ tre, cfg, setCfg, setErr }: { tre: string[]; cfg: Cfg; setCfg:
   const [ten, setTen] = useState('');
   const [thoiDiem, setThoiDiem] = useState('');
   const [busy, setBusy] = useState('');
-  const [done, setDone] = useState<{ url: string; name: string } | null>(null);
+  const [done, setDone] = useState<Xong | null>(null);
   const [cd, setCd] = useState<ReturnType<typeof import('../../danhgia/bo-sung').chuaDat> | null>(null);
 
   async function doc(f: File) {
@@ -209,20 +215,20 @@ function BoSung({ tre, cfg, setCfg, setErr }: { tre: string[]; cfg: Cfg; setCfg:
     try {
       const m = await import('../../danhgia/bo-sung');
       const buf = asBuf(await m.buildBoSung(kq, { ...cfg, thoiDiem }));
-      setDone(download(buf, m.tenFileBoSung(kq)));
-      vaoKho(luuTaiLieu(m.tenFileBoSung(kq), buf, 'danh-gia'));
+      const f = await luuTaiLieu(m.tenFileBoSung(kq), buf, 'danh-gia').catch(() => null);
+      setDone({ ...download(buf, m.tenFileBoSung(kq)), id: f?.id });
     } catch (e) { setErr((e as Error).message); } finally { setBusy(''); }
   }
   const set = (k: keyof Cfg) => (e: React.ChangeEvent<HTMLInputElement>) => setCfg({ ...cfg, [k]: e.target.value });
   const ndTen = useMemo(() => new Map(kq?.nd.map(n => [n.so, n.ten]) ?? []), [kq]);
 
   return (
-    <section className="block" aria-labelledby="dg2">
-      <h2 id="dg2">2. Đánh giá bổ sung trẻ chưa đạt</h2>
-      <Drop title={kq ? 'Chọn bảng khác' : 'Chọn bảng cuối chủ đề đã đánh x / 0'} hint={kq ? `Đang dùng: ${ten}.` : 'Máy tìm các cháu có ô 0. Kéo file vào đây, hoặc'} busy={busy === 'doc'} onFile={doc} />
+    <section className="khoi" aria-labelledby="dg2">
+      <h2 id="dg2">Bảng bổ sung cho trẻ chưa đạt</h2>
+      <Drop title={kq ? 'Chọn bảng khác' : 'Chọn bảng cuối chủ đề đã đánh x / 0'} hint={kq ? `Đang dùng: ${ten}.` : 'Em tìm các cháu có ô 0. Kéo file vào đây hoặc'} busy={busy === 'doc'} onFile={doc} />
       {kq && cd && (
         <>
-          <p><b>Chủ đề {kq.soCd}: {kq.tenCd}</b> · {kq.tre.length} cháu · {kq.nd.length} ND</p>
+          <p><b>Chủ đề {kq.soCd}: {kq.tenCd}</b>, {kq.tre.length} cháu, {kq.nd.length} ND</p>
           {cd.trong > 0 && <p className="t-xem">{cd.trong} cháu chưa được đánh ô nào. Cô đánh xong rồi chọn lại file nhé.</p>}
           {cd.tre.length === 0 ? <p className="okline">Không có cháu nào chưa đạt, không cần bảng bổ sung.</p> : (
             <>
@@ -240,9 +246,9 @@ function BoSung({ tre, cfg, setCfg, setErr }: { tre: string[]; cfg: Cfg; setCfg:
               </div>
               <div className="fixtop">
                 <p className="note">Ô ND chưa đạt ghi sẵn 0. Đánh lại đạt thì cô sửa thành x, cột Kết quả tự tính.</p>
-                <button className="btn primary big" onClick={tai} disabled={busy === 'tai'}>{busy === 'tai' ? 'Đang tạo…' : 'Tải bảng bổ sung'}</button>
+                <button className="btn primary" onClick={tai} disabled={busy === 'tai'}>{busy === 'tai' ? 'Đang tạo…' : 'Tải bảng bổ sung'}</button>
               </div>
-              {done && <p className="done">Đã tải <a href={done.url} download={done.name}>{done.name}</a></p>}
+              {done && <DaTai d={done} />}
             </>
           )}
         </>

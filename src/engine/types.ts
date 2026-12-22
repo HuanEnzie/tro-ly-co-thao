@@ -82,6 +82,8 @@ export interface ProgramWeek {
   coB?: string;
 }
 export interface Program {
+  /** dựng từ file Chuẩn KHGD: đề tài còn nhiều lựa chọn “a/ b/ c…”, buổi chiều là khung chung → chỉ báo khi đề tài nằm ngoài các lựa chọn */
+  tuChuan?: boolean;
   chuDe: string;
   weeks: ProgramWeek[];
 }

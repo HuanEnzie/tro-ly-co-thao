@@ -8,7 +8,11 @@ import { weekFrame } from '../../compose/rules';
 import { deXuatDan } from '../../slides/outline';
 import { CHUA_CHON, type Deck, type LoaiTiet, type ResolvedAsset, type SlideSpec } from '../../slides/types';
 import manifest from '../../../assets-slide/manifest.json';
-import type { PageProps } from '../slots';
+import { deTaiGon, ngayCua, THU, thuHomNay, THU_TEN as THU_DU } from '../../khgd/lich';
+import type { Program } from '../../engine/types';
+import { khoang, useLich } from '../lich';
+import { thamSo } from '../router';
+import { useSession } from '../session';
 
 type Muc = { id: string; chuDe: string; tenVi: string; trangThai: string; tep?: string };
 const MUCS = (manifest.mucs as Muc[]).filter(m => (m.trangThai === 'da-ve' || m.trangThai === 'da-duyet') && m.tep);
@@ -93,7 +97,7 @@ function guessLoai(ten: string): LoaiTiet | null {
 }
 
 interface Activity { key: string; label: string; ten: string; deTai: string; loai: LoaiTiet | null }
-const THU_TEN: Record<number, string> = { 2: 'Thứ hai', 3: 'Thứ ba', 4: 'Thứ tư', 5: 'Thứ năm', 6: 'Thứ sáu' };
+const LOAI_GON: Record<string, LoaiTiet> = { 'Thể dục': 'THE-DUC', 'Âm nhạc': 'AM-NHAC', 'Tạo hình': 'TAO-HINH', 'Làm quen với toán': 'LQVT', 'Làm quen chữ cái': 'LQCC', 'Khám phá khoa học': 'KPKH', 'Khám phá xã hội': 'KPXH', 'Thơ': 'THO', 'Truyện': 'TRUYEN' };
 
 async function imageSize(blob: Blob): Promise<{ w: number; h: number }> {
   const url = URL.createObjectURL(blob);
@@ -109,12 +113,26 @@ async function imageSize(blob: Blob): Promise<{ w: number; h: number }> {
 
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').replace(/[ .]+$/, '').trim() || 'slide';
 
-export default function SlidesPage({ program, week }: PageProps) {
-  const [tuan, setTuan] = useState<number>(week ?? program.weeks[0]?.tuan ?? 0);
+export default function SlidesPage() {
+  const { program: dangNap } = useSession();
+  const { ds, nay } = useLich();
+  const [tuan, setTuan] = useState<number>(() => +thamSo('tuan') || 0);
+  const thuDau = useRef(+thamSo('thu') || 0);
+  useEffect(() => { if (!tuan && nay) { thuDau.current = thuHomNay(nay) ?? 2; setTuan(nay.tuan); } }, [nay, tuan]);
+  const t = ds.find(x => x.tuan === tuan);
+  const [program, setProgram] = useState<Program | null>(null);
+  useEffect(() => {
+    if (!tuan) return;
+    let huy = false;
+    setProgram(null);
+    import('../../agent/engines/soan-chu-de').then(m => m.chuongTrinhChoTuan(tuan, dangNap)).then(r => { if (!huy) setProgram(r.p); }).catch(() => undefined);
+    return () => { huy = true; };
+  }, [tuan, dangNap]);
   const [act, setAct] = useState('');
   const [loai, setLoai] = useState<LoaiTiet>('KPKH');
   const [deTai, setDeTai] = useState('');
-  const [chuDe, setChuDe] = useState(() => program.chuDe.replace(/^.*?CHỦ ĐỀ\s*/i, '').trim());
+  const [chuDe, setChuDe] = useState('');
+  useEffect(() => { if (t) setChuDe(t.tenCd); }, [t]);
   const [b1, setB1] = useState(''); const [b2, setB2] = useState(''); const [b3, setB3] = useState('');
   const [deck, setDeck] = useState<Deck | null>(null);
   const [lib, setLib] = useState('all');
@@ -125,12 +143,18 @@ export default function SlidesPage({ program, week }: PageProps) {
   const seq = useRef(0);
 
   const acts = useMemo<Activity[]>(() => {
+    if (!program || !t) return [];
     try {
+      // file Chuẩn cho nhiều đề tài một ngày: mỗi lựa chọn là một dòng
+      if (program.tuChuan) return THU.filter(x => ngayCua(t, x)).flatMap(x => {
+        const g = deTaiGon(t.thu[x] ?? '');
+        return [g.ten, ...g.khac].filter(Boolean).map((ten, i) => ({ key: `${x}-${i}`, label: `${THU_DU[x]}: ${g.loai ? `${g.loai}: ` : ''}${ten}`, ten, deTai: ten, loai: LOAI_GON[g.loai] ?? guessLoai(ten) }));
+      });
       return weekFrame(program, tuan).days.flatMap(d => [d.sang, d.chieu].map(s => ({
         key: `${d.thu}-${s.buoi}`, label: `${d.thuTen} ${s.buoi}: ${s.ten}`, ten: s.ten, deTai: s.tenDeTai || s.ten, loai: guessLoai(s.ten),
       }))).filter(a => a.ten);
     } catch { return []; }
-  }, [program, tuan]);
+  }, [program, tuan, t]);
 
   // chọn hoạt động → điền loại tiết và tên đề tài (cô vẫn sửa được)
   useEffect(() => { setAct(''); setDeck(null); setOut(null); }, [tuan]);
@@ -141,6 +165,9 @@ export default function SlidesPage({ program, week }: PageProps) {
     setDeTai(a.deTai);
     if (a.loai) setLoai(a.loai);
   };
+
+  // tới từ trang đầu với một ngày cụ thể: chọn sẵn tiết của ngày đó
+  useEffect(() => { if (!thuDau.current || !acts.length) return; const a = acts.find(x => x.key.startsWith(`${thuDau.current}-`)); thuDau.current = 0; if (a) pickAct(a.key); }, [acts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const mucs = useMemo(() => MUCS.filter(m => lib === 'all' || m.chuDe === lib), [lib]);
   const nameOf = (id: string) => MUCS.find(m => m.id === id)?.tenVi ?? id;
@@ -199,23 +226,21 @@ export default function SlidesPage({ program, week }: PageProps) {
   const chuaChon = deck ? deck.slides.reduce((n, s) => n + JSON.stringify(s).split(CHUA_CHON).length - 1, 0) : 0;
 
   return (
-    <div className="stack">
-      <header className="page-head">
-        <h1>Slide</h1>
-        <p className="sub">Chọn hoạt động của tuần, máy đề xuất dàn slide từ chương trình; cô sửa chữ, chọn hình rồi tạo file PowerPoint (bấm “tới” để hiện từng phần).</p>
+    <div className="trang">
+      <header className="trang-dau">
+        <h1>Làm slide</h1>
+        <p>Chọn tiết, em dựng dàn slide. Cô sửa chữ, chọn hình rồi tải file PowerPoint.</p>
       </header>
 
-      <section className="card">
-        <h2>1. Hoạt động</h2>
-        <div className="weeks" role="tablist" aria-label="Chọn tuần">
-          {program.weeks.map(w => (
-            <button key={w.tuan} role="tab" aria-selected={w.tuan === tuan} className={`chip ${w.tuan === tuan ? 'on' : ''}`} onClick={() => setTuan(w.tuan)}>Tuần {w.tuan}</button>
-          ))}
-        </div>
+      <section className="khoi">
+        <h2>Tiết dạy</h2>
+        <label className="field"><span>Tuần</span>
+          <select value={tuan} onChange={e => setTuan(+e.target.value)}>{ds.map(w => <option key={w.tuan} value={w.tuan}>Tuần {w.tuan}: {w.nhanh} ({khoang(w)})</option>)}</select>
+        </label>
         <label className="field">
-          <span>Hoạt động trong tuần {tuan}</span>
+          <span>Tiết trong tuần</span>
           <select value={act} onChange={e => pickAct(e.target.value)}>
-            <option value="">— chọn, hoặc gõ tay ở dưới —</option>
+            <option value="">Chọn tiết, hoặc gõ tên đề tài ở dưới</option>
             {acts.map(a => <option key={a.key} value={a.key}>{a.label}</option>)}
           </select>
         </label>
@@ -233,14 +258,14 @@ export default function SlidesPage({ program, week }: PageProps) {
           <label className="field"><span>HĐ 2</span><textarea value={b2} onChange={e => setB2(e.target.value)} /></label>
           <label className="field"><span>HĐ 3</span><textarea value={b3} onChange={e => setB3(e.target.value)} /></label>
         </details>
-        <div className="actions"><button className="btn primary" onClick={dan}>{deck ? 'Đề xuất lại dàn slide' : 'Đề xuất dàn slide'}</button></div>
+        <div className="hanh"><button className="btn primary" onClick={dan}>{deck ? 'Dựng lại dàn slide' : 'Dựng dàn slide'}</button></div>
         {err && !deck && <p className="err" role="alert">{err}</p>}
       </section>
 
       {deck && (
         <>
-          <section className="card">
-            <h2>2. Dàn slide ({deck.slides.length})</h2>
+          <section className="khoi">
+            <h2>Dàn slide, {deck.slides.length} trang</h2>
             <label className="field">
               <span>Lọc thư viện hình theo chủ đề ({MUCS.length} hình đã vẽ)</span>
               <select value={lib} onChange={e => setLib(e.target.value)}>
@@ -248,9 +273,10 @@ export default function SlidesPage({ program, week }: PageProps) {
                 {CHU_DE.map(c => <option key={c.slug} value={c.slug}>{c.ten} ({MUCS.filter(m => m.chuDe === c.slug).length})</option>)}
               </select>
             </label>
-            <label className="field">
-              <span>{music ? `Nhạc của cô: ${music.name}` : 'Nhạc của cô (mp3, giữ trong trình duyệt, không tải đi đâu)'}</span>
-              <input type="file" accept="audio/*" onChange={e => { void loadMusic(e.target.files?.[0]); e.target.value = ''; }} />
+            <label className="chon-nhac">
+              <span className="btn">{music ? 'Đổi nhạc' : 'Chọn nhạc'}</span>
+              <span className="note">{music ? music.name : 'File mp3 của cô, giữ trong trình duyệt, không tải đi đâu. Bỏ trống cũng được.'}</span>
+              <input type="file" accept="audio/*" className="an-mat" onChange={e => { void loadMusic(e.target.files?.[0]); e.target.value = ''; }} />
             </label>
             <ol className="deck">
               {deck.slides.map((s, i) => {
@@ -260,7 +286,7 @@ export default function SlidesPage({ program, week }: PageProps) {
                     <details>
                       <summary>
                         <span className="no">{i + 1}</span>
-                        <span className="tname"><b>{TEMPLATE_VI[s.template] ?? s.template}</b>{titleOf(s) && <small> · {titleOf(s)}</small>}</span>
+                        <span className="tname"><b>{TEMPLATE_VI[s.template] ?? s.template}</b>{titleOf(s) && <small>{titleOf(s)}</small>}</span>
                       </summary>
                       <div className="slide-form">
                         {fields.map(f => {
@@ -273,7 +299,7 @@ export default function SlidesPage({ program, week }: PageProps) {
                                 <select value={cur} onChange={e => edit(i, x => setIn(x, f.path, e.target.value))}>
                                   <option value={CHUA_CHON}>(chưa chọn hình)</option>
                                   {cur !== CHUA_CHON && !mucs.some(m => m.id === cur) && <option value={cur}>{nameOf(cur)}</option>}
-                                  {mucs.map(m => <option key={m.id} value={m.id}>{m.tenVi} — {m.id}</option>)}
+                                  {mucs.map(m => <option key={m.id} value={m.id}>{m.tenVi}</option>)}
                                 </select>
                               </label>
                             );
@@ -295,9 +321,9 @@ export default function SlidesPage({ program, week }: PageProps) {
                       </div>
                     </details>
                     <div className="slide-ops">
-                      <button className="btn sm" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Đưa slide ${i + 1} lên`}>Lên</button>
-                      <button className="btn sm" onClick={() => move(i, 1)} disabled={i === deck.slides.length - 1} aria-label={`Đưa slide ${i + 1} xuống`}>Xuống</button>
-                      <button className="btn sm" onClick={() => remove(i)} aria-label={`Xóa slide ${i + 1}`}>Xóa</button>
+                      <button className="btn nho" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Đưa slide ${i + 1} lên`}>Lên</button>
+                      <button className="btn nho" onClick={() => move(i, 1)} disabled={i === deck.slides.length - 1} aria-label={`Đưa slide ${i + 1} xuống`}>Xuống</button>
+                      <button className="btn nho" onClick={() => remove(i)} aria-label={`Xóa slide ${i + 1}`}>Xoá</button>
                     </div>
                   </li>
                 );
@@ -306,15 +332,15 @@ export default function SlidesPage({ program, week }: PageProps) {
             {chuaChon > 0 && <p className="note">Còn {chuaChon} ô hình chưa chọn: slide sẽ vẽ khung giữ chỗ “[chưa chọn hình]”, cô chèn hình sau trong PowerPoint.</p>}
           </section>
 
-          <section className="card">
-            <h2>3. Tạo file</h2>
-            <div className="actions">
-              <button className="btn primary block" onClick={build} disabled={busy || !deck.slides.length}>{busy ? 'Đang dựng…' : 'Tạo .pptx'}</button>
+          <section className="khoi">
+            <h2>Tải về</h2>
+            <div className="hanh">
+              <button className="btn primary" onClick={build} disabled={busy || !deck.slides.length}>{busy ? 'Đang dựng…' : 'Tải file PowerPoint'}</button>
             </div>
             {err && <p className="err" role="alert">{err}</p>}
             {out && (
               <>
-                <p className="clean">Đã tạo <a href={out.url} download={out.name}>{out.name}</a>: {out.soSlide} slide, {out.toi} lần bấm “tới”.</p>
+                <p className="tot">Đã tạo <a href={out.url} download={out.name}>{out.name}</a>: {out.soSlide} slide, {out.toi} lần bấm “tới”.</p>
                 {out.thieuHinh.length > 0 && <p className="note">Không lấy được hình: {out.thieuHinh.join(', ')} (đã vẽ khung giữ chỗ).</p>}
                 {out.thieuNhac.length > 0 && <p className="note">Không lấy được nhạc: {out.thieuNhac.join(', ')} (slide đó không có nhạc).</p>}
                 {!out.thieuHinh.length && !out.thieuNhac.length && <p className="note">Đủ hình và nhạc đã chọn.</p>}

@@ -202,6 +202,24 @@ function fillDayRow(row: XEl, pr: Protos, day: DayContent, frame: WeekFrame): vo
 
 export interface FillResult { docx: ArrayBuffer; warnings: string[] }
 
+/** dòng “Võ Cường, ngày … tháng … năm …”: các bản đã duyệt đều ghi đúng 7 ngày trước thứ Hai của tuần. Mẫu để trống ngày thì giữ trống. */
+function dongKyMoi(t: string, frame: WeekFrame): string | null {
+  if (!/^Võ Cường\s*,\s*ngày\s*\d+\s*tháng\s*\d+\s*năm\s*\d+/i.test(t)) return null;
+  const [d, m, y] = frame.tuNgay.split('/').map(Number);
+  const k = new Date(y, m - 1, d - 7), hai = (n: number) => String(n).padStart(2, '0');
+  return `Võ Cường, ngày ${hai(k.getDate())} tháng ${hai(k.getMonth() + 1)} năm ${k.getFullYear()}`;
+}
+
+/** sửa ngày ký ở mọi chỗ, kể cả khi phần ký nằm trong bảng */
+function suaNgayKy(e: XEl, frame: WeekFrame) {
+  for (const k of e.kids) {
+    if (!isEl(k)) continue;
+    if (k.tag !== 'w:p') { suaNgayKy(k, frame); continue; }
+    const s = dongKyMoi(text(k), frame);
+    if (s) setText(k, s);
+  }
+}
+
 export async function fillKhNgay(mau: ArrayBuffer, frame: WeekFrame, days: DayContent[]): Promise<FillResult> {
   const doc = await openDoc(mau);
   const warnings: string[] = [];
@@ -215,6 +233,7 @@ export async function fillKhNgay(mau: ArrayBuffer, frame: WeekFrame, days: DayCo
     if (/^KẾ HOẠCH HOẠT ĐỘNG HỌC NGÀY/i.test(t)) setText(p, t.replace(/TUẦN\s*\d+/i, `TUẦN ${frame.tuan}`));
     else if (/^Chủ đề nhánh/i.test(t)) setText(p, `Chủ đề nhánh: ${frame.nhanh}: Từ ${frame.tuNgay}-${frame.denNgay}`);
   }
+  suaNgayKy(doc.body, frame);
   for (const tr of dayRows) {
     const idx = rows.indexOf(tr);
     const d = days.find(x => x.frame.thu === thuSo(firstText(tr)));
@@ -263,6 +282,7 @@ export async function fillKhTuan(mau: ArrayBuffer, frame: WeekFrame, days: DayCo
     if (/^KẾ HOẠCH TUẦN/i.test(t)) setText(p, `KẾ HOẠCH TUẦN ${frame.tuan}: Chủ đề nhánh “${frame.nhanh.toUpperCase()}”`);
     else if (/^\(Từ ngày/i.test(t)) setText(p, `(Từ ngày ${+d1} tháng ${+m} năm ${y} đến ngày ${+d2} tháng ${+m2} năm ${frame.denNgay.slice(6)})`);
   }
+  suaNgayKy(doc.body, frame);
   const dayRows = rows.filter(isDayRow);
   let first = true;
   for (const tr of dayRows) {

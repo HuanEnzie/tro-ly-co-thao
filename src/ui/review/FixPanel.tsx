@@ -63,15 +63,15 @@ export default function FixPanel({ item }: { item: Item }) {
         </button>
       </div>
       {item.fixed && (
-        <p className="done">Đã tải <a href={item.fixed.url} download={item.fixed.name}>{item.fixed.name}</a> · {item.fixed.changes.length} chỗ sửa
-          {item.fixed.align ? ` · căn ${item.fixed.align.changed} chỗ` : ''}{item.fixed.fill?.applied.length ? ` · điền ${item.fixed.fill.applied.length} câu trẻ` : ''}</p>
+        <p className="done">Đã tải <a href={item.fixed.url} download={item.fixed.name}>{item.fixed.name}</a>, {item.fixed.changes.length} chỗ sửa
+          {item.fixed.align ? `, căn ${item.fixed.align.changed} chỗ` : ''}{item.fixed.fill?.applied.length ? `, điền ${item.fixed.fill.applied.length} câu trẻ` : ''}</p>
       )}
       <details className="fixopts">
       <summary>Chọn chỗ được sửa</summary>
       <div className="quick">
-        <button className="btn sm" onClick={() => preset(['chinh-ta', 'go-dup'])}>Chỉ chính tả</button>
-        <button className="btn sm" onClick={() => preset(['dau-cau'])}>Chỉ dấu câu</button>
-        <button className="btn sm" onClick={() => preset(FIX_GROUPS.map(g => g.id))}>Tất cả chỗ chắc chắn</button>
+        <button className="btn nho" onClick={() => preset(['chinh-ta', 'go-dup'])}>Chỉ chính tả</button>
+        <button className="btn nho" onClick={() => preset(['dau-cau'])}>Chỉ dấu câu</button>
+        <button className="btn nho" onClick={() => preset(FIX_GROUPS.map(g => g.id))}>Tất cả chỗ chắc chắn</button>
       </div>
       <ul className="gchecks">
         {FIX_GROUPS.filter(g => g.id !== 'hd-so' || hd).map(g => (
@@ -100,9 +100,9 @@ export default function FixPanel({ item }: { item: Item }) {
             {(slots ?? []).map(s => (
               <li key={s.id} className={noFill.has(s.id) ? 'skip' : ''}>
                 <label className="check"><input type="checkbox" checked={!noFill.has(s.id)} onChange={() => toggleFill(s.id)} aria-label={'Điền “' + s.suggestion + '”'} />
-                  <span className="diff"><b>Cô:</b> {s.coText} <b aria-hidden="true">→</b> <ins>{s.suggestion}</ins></span>
+                  <span className="diff"><b>Cô:</b> {s.coText} <b className="sang" aria-label="thành" /> <ins>{s.suggestion}</ins></span>
                 </label>
-                <span className="ctx">{s.label || 'hàng ' + s.row}{s.target ? '' : ' · chưa có chỗ trống ngang hàng, sẽ bị bỏ qua'}</span>
+                <span className="ctx">{s.label || 'hàng ' + s.row}{s.target ? '' : ', chưa có chỗ trống ngang hàng, sẽ bị bỏ qua'}</span>
               </li>
             ))}
           </ul>
@@ -118,7 +118,7 @@ export default function FixPanel({ item }: { item: Item }) {
             {inGroups.slice(0, shown).map(f => (
               <li key={f.id} className={skipped.has(f.id) ? 'skip' : ''}>
                 <label className="check"><input type="checkbox" checked={!skipped.has(f.id)} onChange={() => toggleFix(f.id)} aria-label={`Sửa “${f.before}”`} />
-                  <span className="diff"><del>{vis(f.before)}</del> <b aria-hidden="true">→</b> <ins>{vis(f.after)}</ins></span>
+                  <span className="diff"><del>{vis(f.before)}</del> <b className="sang" aria-label="thành" /> <ins>{vis(f.after)}</ins></span>
                 </label>
                 <span className="ctx">{f.context}</span>
               </li>

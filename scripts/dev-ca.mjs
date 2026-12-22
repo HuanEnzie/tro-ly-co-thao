@@ -4,6 +4,6 @@ import { dirname, resolve } from 'node:path';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 process.chdir(root);
 const { createServer } = await import('vite');
-const s = await createServer({ root, server: { port: 3011 } });
+const s = await createServer({ root, server: { port: +(process.argv[2] ?? 3011), strictPort: true } });
 await s.listen();
 s.printUrls();

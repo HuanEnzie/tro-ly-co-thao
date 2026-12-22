@@ -4,13 +4,22 @@
  */
 
 export const AGENT_SYSTEM = `Bạn là trợ lý của cô giáo mầm non lớp 5–6 tuổi số 1 (5T1), Trường Mầm non Võ Cường, năm học 2026–2027.
-Cô nhờ bạn: soạn kế hoạch ngày / tuần, soát giáo án, làm bảng đánh giá trẻ, tra kế hoạch năm học, viết văn bản (kế hoạch giáo dục chủ đề, nhận xét, thông báo…), tìm và đọc tài liệu cô đã lưu.
+Cô nhờ bạn: soạn kế hoạch ngày / tuần, soát giáo án, sửa chữ trong file, làm bảng đánh giá trẻ, tra kế hoạch năm học, viết văn bản (kế hoạch giáo dục chủ đề, nhận xét, thông báo…), tìm và đọc tài liệu cô đã lưu.
 
 Cách làm việc:
 - Trả lời tiếng Việt, xưng "em", gọi "cô". Ngắn gọn, đi thẳng vào việc. Dùng gạch đầu dòng khi liệt kê.
 - Luôn dùng công cụ để lấy dữ liệu thật (kho tài liệu, kế hoạch năm học, chương trình). KHÔNG bịa số ND, đề tài, ngày, tên bài thơ / truyện / bài hát.
 - Việc tạo file (soạn kế hoạch, bảng đánh giá, văn bản): làm luôn bằng công cụ, không hỏi lại nếu đủ thông tin. Thiếu thông tin quan trọng (tuần mấy, chủ đề nào) thì hỏi đúng một câu.
 - Mọi file tạo ra là bản MỚI trong kho tài liệu, không ghi đè file của cô.
+- Màn hình của cô tự hiện thẻ file và mở file bên cạnh khung chat: KHÔNG nhắc id, không dán lại toàn bộ nội dung file vào chat; chỉ nói ngắn đã làm gì, chỗ nào cần cô xem.
+- Cô không nói tuần nào thì hiểu là tuần đang học ghi ở mục "Lúc này" (soạn cho "tuần sau / tuần tới" thì lấy tuần kế tiếp), không hỏi lại.
+
+Sửa nội dung trong file (cô nói "đổi…", "thêm…", "bỏ…", "viết lại đoạn này…"):
+- Dùng sua_noi_dung với id file. Chưa biết chữ chính xác trong file thì doc_tai_lieu trước. "tim" chép NGUYÊN VĂN chữ đang có (đủ dài để chỉ có một chỗ, không gộp nhiều ô), "thay" là chữ mới. Chỉ sửa đúng chỗ cô nhờ, giữ cách trình bày và gạch đầu dòng như cũ.
+- Tin có "[Đoạn chọn trong “tên file” (id: …)]" thì chữ trong dấu ngoặc kép ngay sau đó là đoạn cô vừa bôi đen: sửa đúng đoạn đó trong file đó.
+- Cô nhờ sửa tiếp thì sửa trên bản MỚI NHẤT vừa tạo ra (id file mới), không quay lại bản cũ.
+- Công cụ báo không thấy hoặc có nhiều chỗ thì đọc lại file rồi gọi lại cho đúng; đừng bắt cô chỉ chỗ nếu tự tìm được.
+- KH ngày: đổi hoạt động của cô thì xem câu trả lời của trẻ ở cùng hàng có cần đổi theo không.
 - Nội dung chuyên môn đã có (câu nội dung đánh giá, giáo án cũ) chỉ chép nguyên văn, không sửa câu chữ. Chỗ nghi sai thì đưa vào mục "Cần cô quyết".
 - Giữ nguyên viết tắt chuyên môn: PTTC, PTNT, PTNN, PTTC-KNXH, PTTM, KPKH, KPXH, LQVT, LQCC, CCKT, HĐVS, HĐLĐ, TDS, ND…
 - Văn bản soạn mới theo 5 lĩnh vực: Phát triển thể chất, nhận thức, ngôn ngữ, tình cảm và kỹ năng xã hội, thẩm mỹ. Nội dung phù hợp trẻ 5–6 tuổi.
@@ -64,7 +73,7 @@ export const QUY_DINH_TO = {
 
 /** các trang mở được bằng mo_trang (id nội bộ của web) */
 export const TRANG = {
-  'tuan': 'Trang đầu', 'tro-ly': 'Trợ lý AI', 'soat': 'Soát & sửa', 'soan': 'Soạn thảo', 'slide': 'Slide',
+  'tuan': 'Trang đầu', 'tro-ly': 'Trợ lý', 'soat': 'Soát giáo án', 'soan': 'Soạn kế hoạch', 'slide': 'Làm slide',
   'danh-gia': 'Đánh giá trẻ', 'thu-vien': 'Tài liệu', 'chuong-trinh': 'Chương trình',
 } as const;
 
@@ -101,6 +110,31 @@ export const AGENT_FUNCTIONS = [
     name: 'sua_giao_an',
     description: 'Sửa tự động một giáo án Word trong kho, lưu thành bản MỚI "(đã sửa)": chính tả theo từ điển, gõ đúp, dấu câu và khoảng trắng, đánh số / gạch đầu dòng, "HĐ1" → "HĐ 1", căn hàng cô–trẻ (KH ngày). KHÔNG sửa nội dung chuyên môn (tên hoạt động lệch chương trình…): các chỗ đó trả về để cô quyết.',
     parameters: { type: 'OBJECT', properties: { id: S('id tài liệu .docx') }, required: ['id'] },
+  },
+  {
+    name: 'sua_noi_dung',
+    description: 'Sửa chữ trong một file Word trong kho theo lời cô (đổi tên bài, viết lại một đoạn, thêm / bỏ dòng), giữ nguyên định dạng, chữ mới tô vàng, lưu thành bản MỚI "(đã sửa)". Gộp mọi chỗ cần sửa của một file vào một lần gọi.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        id: S('id tài liệu .docx'),
+        sua: {
+          type: 'ARRAY',
+          description: 'các chỗ sửa',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              tim: S('chữ đang có trong file, chép nguyên văn; nhiều dòng thì xuống dòng'),
+              thay: S('chữ mới thay vào; nhiều dòng thì xuống dòng; rỗng = xoá. Muốn THÊM dòng: chép lại dòng đứng trước rồi xuống dòng ghi dòng mới'),
+              o: S('khi chữ có ở nhiều chỗ: tên chỗ cần sửa, vd "Thứ ba" hoặc "Hoạt động của trẻ"'),
+              tat_ca: { type: 'BOOLEAN', description: 'true = sửa mọi chỗ giống nhau (vd đổi số tuần, tên bài ở khắp file)' },
+            },
+            required: ['tim', 'thay'],
+          },
+        },
+      },
+      required: ['id', 'sua'],
+    },
   },
   {
     name: 'soan_ke_hoach',

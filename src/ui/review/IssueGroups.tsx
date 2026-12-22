@@ -37,7 +37,7 @@ function Group({ g, active, onPick }: { g: Issue[]; active: Issue | null; onPick
     <details className={`irow ${lv}`} open={lv === 'nang'}>
       <summary>
         <span className="ihead">{g[0].source === 'ai' && <span className="ai">AI</span>}<span className="ititle">{title}</span></span>
-        <span className="iwhere">{g.length} chỗ · {days.slice(0, 3).join(', ')}{days.length > 3 ? '…' : ''}</span>
+        <span className="iwhere">{g.length} chỗ: {days.slice(0, 3).join(', ')}{days.length > 3 ? '…' : ''}</span>
       </summary>
       <ul>{g.map((i, k) => <li key={k}><Hit i={i} active={active} onPick={onPick} showMsg={!same} /></li>)}</ul>
     </details>
@@ -51,7 +51,7 @@ function Hit({ i, active, onPick, showMsg }: { i: Issue; active: Issue | null; o
       <span className="iwhere">{i.where}</span>
       {(i.found || i.fix) && (
         <span className="idiff">
-          {i.fix ? <>{i.found && <del>{i.found}</del>} <span aria-hidden="true">→</span> <ins>{i.fix}</ins></> : <q>{i.found}</q>}
+          {i.fix ? <>{i.found && <del>{i.found}</del>} <b className="sang" aria-label="thành" /> <ins>{i.fix}</ins></> : <q>{i.found}</q>}
         </span>
       )}
     </button>
