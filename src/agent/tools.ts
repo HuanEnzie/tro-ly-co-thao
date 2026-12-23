@@ -8,7 +8,8 @@ import type { KhgdData } from '../khgd/types';
 import { fmtNgay, LINH_VUC_TEN } from '../khgd/types';
 import { khop, KIEU_TEN, layTaiLieu, luuTaiLieu, tatCaTaiLieu, type TaiLieu } from '../kho/db';
 import { load, save } from '../ui/storage';
-import { QUY_DINH_TO, TRANG, type ToolName } from './spec';
+import { AGENT_FUNCTIONS, QUY_DINH_TO, TRANG, type ToolName } from './spec';
+import { laDanhSachTre } from './rieng-tu';
 import { goiSoanBai } from './api';
 
 export interface ToolCtx {
@@ -57,7 +58,6 @@ async function tim(a: Args): Promise<Out> {
 async function doc(a: Args): Promise<Out> {
   const t = await layTaiLieu(str(a.id));
   if (!t) throw new Error('Không có tài liệu này trong kho (id sai). Dùng tim_tai_lieu để lấy id.');
-  const { laDanhSachTre, cheSo } = await import('./rieng-tu');
   if (laDanhSachTre(t) && !t.kieu.startsWith('danh-gia')) return { ten: t.ten, ghi_chu: 'File có danh sách trẻ hoặc thông tin phụ huynh nên trợ lý không đọc. Muốn dùng danh sách này để lập bảng đánh giá thì gọi công cụ lập bảng, máy tự lấy tên ngay trên máy cô.' };
   if (t.kieu.startsWith('danh-gia')) {
     return { ten: t.ten, ghi_chu: 'Bảng đánh giá có tên trẻ nên trợ lý không đọc chi tiết. Muốn làm bảng bổ sung thì dùng tao_bang_bo_sung với id này.' };
@@ -65,7 +65,7 @@ async function doc(a: Args): Promise<Out> {
   if (!t.text) return { ten: t.ten, ghi_chu: t.loai === 'pdf' ? 'File PDF: trợ lý chưa đọc được chữ trong PDF.' : 'Không đọc được chữ trong file này.' };
   const from = Math.max(0, num(a.tu_ky_tu) || 0);
   const part = t.text.slice(from, from + PAGE);
-  return { ten: t.ten, loai: KIEU_TEN[t.kieu] ?? t.kieu, tong_ky_tu: t.text.length, tu_ky_tu: from, con_tiep: from + PAGE < t.text.length ? from + PAGE : null, noi_dung: cheSo(part) };
+  return { ten: t.ten, loai: KIEU_TEN[t.kieu] ?? t.kieu, tong_ky_tu: t.text.length, tu_ky_tu: from, con_tiep: from + PAGE < t.text.length ? from + PAGE : null, noi_dung: part };
 }
 
 async function keHoachNam(a: Args): Promise<Out> {
@@ -117,7 +117,7 @@ async function suaNoiDung(a: Args): Promise<Out> {
   if (!ds.length) return { loi: 'Chưa nói sửa chỗ nào.' };
   const { suaChuDocx } = await import('../editor/sua-chu');
   const r = await suaChuDocx(t.data, ds, { highlight: true });
-  const duoc = r.kq.filter(k => k.soCho), hong = r.kq.filter(k => !k.soCho).map(k => ({ tim: k.tim, loi: k.loi, ...(k.cho.length ? { cac_cho: [...new Set(k.cho)].slice(0, 10) } : {}), ...(k.ganNhat ? { doan_giong_nhat: k.ganNhat } : {}) }));
+  const duoc = r.kq.filter(k => k.soCho), hong = r.kq.filter(k => !k.soCho).map(k => ({ tim: k.tim, loi: k.loi, ...(k.cho.length ? { cac_cho: [...new Set(k.cho)].slice(0, 10) } : {}), ...(k.ganNhat && !laDanhSachTre(t) ? { doan_giong_nhat: k.ganNhat } : {}) }));
   if (!duoc.length) return { loi: 'Chưa sửa được chỗ nào.', khong_sua: hong };
   let data: ArrayBuffer | Uint8Array = r.data, hang: string[] = [];
   if (t.kieu === 'kh-ngay') { // chữ dài ngắn khác đi thì căn lại hàng cô – trẻ
@@ -142,6 +142,7 @@ async function soat(a: Args, ctx: ToolCtx): Promise<Out> {
   const t = await layTaiLieu(str(a.id));
   if (!t) throw new Error('Không có tài liệu này trong kho.');
   if (t.loai !== 'docx') return { loi: 'Chỉ soát được file Word (.docx).' };
+  if (laDanhSachTre(t)) return { loi: 'File này là danh sách trẻ / phụ huynh, không phải giáo án nên em không soát.' };
   const { soatFile } = await import('./soat-tuan');
   const r = await soatFile(t.ten, t.data, ctx.program);
   return {
@@ -157,6 +158,7 @@ async function sua(a: Args, ctx: ToolCtx): Promise<Out> {
   const t = await layTaiLieu(str(a.id));
   if (!t) throw new Error('Không có tài liệu này trong kho.');
   if (t.loai !== 'docx') return { loi: 'Chỉ sửa được file Word (.docx).' };
+  if (laDanhSachTre(t)) return { loi: 'File này là danh sách trẻ / phụ huynh, không phải giáo án nên em không tự sửa.' };
   const { soatFile } = await import('./soat-tuan');
   const truoc = await soatFile(t.ten, t.data, ctx.program);
   const khNgay = truoc.parsed.kind === 'kh-ngay';
@@ -316,10 +318,40 @@ export const ENGINES = {
   mo_trang: { nhan: a => `Mở trang ${TRANG[a.trang as keyof typeof TRANG] ?? ''}`, chay: moTrang },
 } satisfies Record<ToolName, Engine>;
 
+const GIOI_HAN: Record<string, [number, number, string]> = { tuan: [1, 35, 'tuần'], chu_de: [1, 10, 'chủ đề'] };
+/** kiểm tham số AI truyền theo khai báo trong spec.ts: thiếu, sai kiểu, ngoài khoảng thì nói rõ để gọi lại cho đúng */
+function kiemThamSo(name: string, a: Args): string {
+  const p = (AGENT_FUNCTIONS as readonly { name: string; parameters: { properties: object; required?: readonly string[] } }[]).find(f => f.name === name)!.parameters;
+  for (const [k, kb] of Object.entries(p.properties as Record<string, { type: string; enum?: readonly string[] }>)) {
+    const v = a[k];
+    if (v === undefined || v === null || v === '') {
+      if (p.required?.includes(k)) return k === 'tuan' ? 'Chưa biết tuần mấy: hỏi cô một câu.' : k === 'chu_de' ? 'Chưa biết chủ đề số mấy: tra kế hoạch năm hoặc hỏi cô một câu.' : `Thiếu ${k}.`;
+      continue;
+    }
+    if (kb.type === 'INTEGER') {
+      const n = num(v), g = GIOI_HAN[k];
+      if (!Number.isInteger(n)) return `${k} phải là số nguyên.`;
+      if (g && (n < g[0] || n > g[1])) return `Không có ${g[2]} ${n}: năm học có ${g[2]} ${g[0]}–${g[1]}.`;
+    }
+    if (kb.type === 'STRING' && typeof v !== 'string') return `${k} phải là chữ.`;
+    if (kb.type === 'ARRAY' && !Array.isArray(v)) return `${k} phải là danh sách.`;
+    if (kb.enum && !kb.enum.includes(String(v))) return `${k} chỉ nhận: ${kb.enum.join(', ')}.`;
+  }
+  return '';
+}
+
 export async function chayCongCu(name: string, args: Args, ctx: ToolCtx): Promise<Out> {
   const e = (ENGINES as Record<string, Engine>)[name];
   if (!e) return { loi: `Không có công cụ ${name}.` };
-  try { return await e.chay(args ?? {}, ctx); } catch (err) { return { loi: (err as Error).message || 'Lỗi không rõ.' }; }
+  const a = args && typeof args === 'object' ? args : {};
+  const sai = kiemThamSo(name, a);
+  if (sai) return { loi: sai };
+  try { return await e.chay(a, ctx); } catch (err) {
+    if (ctx.signal?.aborted) return { loi: 'Cô đã bấm dừng.' };
+    const m = (err as Error).message ?? '';
+    // câu báo của mình thì có dấu tiếng Việt; lỗi máy tiếng Anh không đưa cho cô đọc
+    return /[à-ỹđ]/i.test(m) ? { loi: m } : { loi: 'Bước này chưa làm được vì máy gặp trục trặc.', chi_tiet: m.slice(0, 200) };
+  }
 }
 
 /** nhãn ngắn hiện trên bước công cụ */
