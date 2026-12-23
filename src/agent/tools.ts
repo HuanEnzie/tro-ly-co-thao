@@ -230,7 +230,7 @@ async function soan(a: Args, ctx: ToolCtx): Promise<Out> {
       khoiTuan: loai === 'kh-tuan' ? khoiTuan(a.khoi_tuan) : undefined,
     },
   );
-  const ten = `KH ${loai === 'kh-ngay' ? 'ngày' : 'tuần'} tuần ${tuan}${thu.length && loai === 'kh-ngay' ? ` (thứ ${thu.join(', ')})` : ''} - máy soạn.docx`;
+  const ten = `KH ${loai === 'kh-ngay' ? 'ngày ' : ''}tuần ${tuan}${thu.length && loai === 'kh-ngay' ? ` (thứ ${thu.join(', ')})` : ''} - máy soạn.docx`;
   const f = await luuTaiLieu(ten, r.docx, 'soan');
   return {
     file: { id: f.id, ten: f.ten },

@@ -1,3 +1,4 @@
 {
+  "headers": [{ "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }],
   "functions": { "api/review.ts": { "maxDuration": 120 }, "api/chat.ts": { "maxDuration": 120 } }
 }
