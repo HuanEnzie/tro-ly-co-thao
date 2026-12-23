@@ -43,6 +43,15 @@ export default function DocPanel() {
   const [msg, setMsg] = useState('');
   const vuaLuu = useRef(''); // id bản nháp do chính khung này vừa lưu: không vẽ lại từ đầu
   const khung = useRef<HTMLElement>(null);
+  const chuot = useMedia('(pointer: fine)');
+  const [dangSoat, setDangSoat] = useState(false);
+  // che cả màn hình: đưa con trỏ vào khung, đóng thì trả về nút vừa bấm
+  useEffect(() => {
+    if (!id || rong) return;
+    const truoc = document.activeElement as HTMLElement | null;
+    khung.current?.focus({ preventScroll: true });
+    return () => { requestAnimationFrame(() => { if (truoc?.isConnected && (document.activeElement === document.body || !document.activeElement)) truoc.focus({ preventScroll: true }); }); };
+  }, [!!id, rong]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (id && id === vuaLuu.current) return;
@@ -90,13 +99,18 @@ export default function DocPanel() {
   const nhoEm = () => { const h = hien.current ?? t; if (h) { themKem({ ten: h.ten, id: h.id }); veChat(h); } };
   const nut = t && <>
     <button className="btn nho" onClick={nhoEm}>Nhờ em</button>
-    {t.loai === 'docx' && <button className="btn nho" onClick={() => void soat()}>Soát lỗi</button>}
+    {t.loai === 'docx' && <button className="btn nho" disabled={dangSoat} onClick={() => void soat()}>{dangSoat ? 'Đang soát…' : 'Soát lỗi'}</button>}
     <button className="btn nho primary" onClick={() => taiVe(hien.current ?? t)}><Icon id="taive" size={18} />Tải về</button>
   </>;
-  const soat = async () => { const h = hien.current ?? t; if (h) { await addBuffer(h.ten, h.data); go('soat'); } };
+  const soat = async () => {
+    const h = hien.current ?? t;
+    if (!h) return;
+    setDangSoat(true);
+    try { await addBuffer(h.ten, h.data); } finally { setDangSoat(false); }
+  };
 
   return (
-    <aside className="khung-xem" ref={khung} aria-label={`Xem file ${ten}`}>
+    <aside className="khung-xem" ref={khung} tabIndex={-1} aria-label={`Xem file ${ten}`}>
       <header>
         {t && <FileIcon loai={t.loai} size={30} />}
         <div className="xem-ten"><b title={ten}>{ten || (mat ? 'Không thấy file' : 'Đang mở…')}</b>{msg && <span role="status">{msg}</span>}</div>
@@ -107,8 +121,8 @@ export default function DocPanel() {
         {mat && <p className="note">File này đã bị xoá khỏi Tài liệu, hoặc nằm ở máy khác.</p>}
         <Suspense fallback={<p className="note">Đang mở…</p>}>
           {t?.loai === 'docx' && data && <>
-            <p className="xem-nhac">Bấm vào một ô để sửa tay. Bôi đen đoạn chữ để nhờ em sửa.</p>
-            <CellEditor key={t.id} gon data={data} fileName={t.ten} focus={focus} onChange={luu} />
+            <p className="xem-nhac">{chuot ? 'Bấm vào dòng cần sửa để sửa tay. Bôi đen đoạn chữ để nhờ em sửa.' : 'Chạm vào dòng cần sửa để sửa tay. Nhấn giữ vào chữ để chọn đoạn, rồi nhờ em sửa.'}</p>
+            <CellEditor key={t.id} gon khoa={() => (hien.current ?? t).id} data={data} fileName={t.ten} focus={focus} onChange={luu} />
           </>}
           {t?.loai === 'xlsx' && data && <BangXem data={data} />}
         </Suspense>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { FIX_GROUPS, FixGroupId, PlannedFix, planFixes, rulesOfGroups } from '../../engine/fixer';
 import type { Slot } from '../../engine/suggest-tre';
 import { listFillSlots } from '../fixchain';
+import { moFile } from '../router';
 import { useSession } from '../session';
 import { Item } from '../types';
 
@@ -11,6 +12,7 @@ const PAGE = 60;
 /** chọn mục sửa: nhóm có ô tích + từng chỗ có ô tích riêng, xem trước (cũ gạch đỏ, mới xanh lá), rồi “Tạo bản sửa” */
 export default function FixPanel({ item }: { item: Item }) {
   const { makeFixed } = useSession();
+  const [err, setErr] = useState('');
   const hd = item.report.parsed.kind === 'kh-ngay';
   const [plan, setPlan] = useState<PlannedFix[] | null>(null);
   const [groups, setGroups] = useState<Set<FixGroupId>>(new Set(FIX_GROUPS.map(g => g.id)));
@@ -44,10 +46,11 @@ export default function FixPanel({ item }: { item: Item }) {
   const anything = selected.length > 0 || (hd && align) || fillChosen.length > 0;
 
   async function create() {
-    setBusy(true);
+    setBusy(true); setErr('');
     try {
       await makeFixed(item, { rules: rulesOfGroups(groups), skipIds: [...skipped], align: hd && align, fill: fillChosen.map(s => ({ id: s.id })) });
-    } finally { setBusy(false); }
+    } catch (e) { setErr(`Chưa tạo được bản sửa: ${(e as Error).message}`); }
+    finally { setBusy(false); }
   }
 
   const ready = plan !== null;
@@ -62,9 +65,11 @@ export default function FixPanel({ item }: { item: Item }) {
           {busy ? 'Đang tạo…' : 'Tải bản đã sửa'}
         </button>
       </div>
+      {err && <p className="err" role="alert">{err}</p>}
       {item.fixed && (
-        <p className="done">Đã tải <a href={item.fixed.url} download={item.fixed.name}>{item.fixed.name}</a>, {item.fixed.changes.length} chỗ sửa
+        <div className="hanh"><p className="done" role="status">Đã tải <a href={item.fixed.url} download={item.fixed.name}>{item.fixed.name}</a>, {item.fixed.changes.length} chỗ sửa
           {item.fixed.align ? `, căn ${item.fixed.align.changed} chỗ` : ''}{item.fixed.fill?.applied.length ? `, điền ${item.fixed.fill.applied.length} câu trẻ` : ''}</p>
+          {item.fixed.idKho && <button className="btn nho" onClick={() => moFile(item.fixed!.idKho!)}>Xem bản đã sửa</button>}</div>
       )}
       <details className="fixopts">
       <summary>Chọn chỗ được sửa</summary>

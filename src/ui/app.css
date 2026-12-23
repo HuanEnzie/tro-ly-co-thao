@@ -27,6 +27,7 @@ summary { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--muc); outline-offset: 2px; border-radius: 4px; }
 ::selection { background: #d5cdf5; }
 .ico, .ficon { flex: none; }
+.ben:focus, .khung-xem:focus { outline: none; }
 
 /* ---------- nút, ô nhập ---------- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 16px; border: 1.5px solid var(--line-dam); border-radius: 8px; background: #fff; color: var(--muc); font-weight: 600; text-decoration: none; text-align: center; line-height: 1.3; }

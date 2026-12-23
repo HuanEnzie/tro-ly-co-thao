@@ -33,6 +33,7 @@ export default function EditablePreview({ item, activeIssue, pickNonce = 0 }: Pr
     <div className="edit-frame">
       <CellEditor
         gon
+        khoa={() => item.hash}
         data={item.data}
         fileName={item.name}
         highlights={highlights}
