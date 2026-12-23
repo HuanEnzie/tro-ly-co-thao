@@ -29,7 +29,7 @@ function tinhKhung(W: number, H: number, phim: boolean, le = 0): Khung {
   const doc = W / H < 0.95;
   const U = doc ? min(W / 1080, H / 1840) : min(W / 1920, H / 1080);
   const X = W / U / 2, Y = H / U / 2;
-  if (doc) return { X, Y, U, W, H, doc, S: [0, phim ? 0 : -0.2 * Y], sk: 0.97, to: [0, phim ? 190 : -Y + 1000 + (Y - 960) * 0.45, 0.8 + (Y - 920) * 0.0005], tit: { x: 0, y: phim ? -Y + 420 : -Y + 322 + (Y - 960) * 0.2, co: 160, giua: true } };
+  if (doc) return { X, Y, U, W, H, doc, S: [0, phim ? 0 : -0.2 * Y], sk: 0.94, to: [0, phim ? 190 : -Y + 1000 + (Y - 960) * 0.45, 0.8 + (Y - 920) * 0.0005], tit: { x: 0, y: phim ? -Y + 420 : -Y + 322 + (Y - 960) * 0.2, co: 160, giua: true } };
   return { X, Y, U, W, H, doc, S: [phim ? 0 : 372, 0], sk: phim ? 1.12 : 0.94, to: [512, phim ? 0 : 4, 0.9], tit: { x: phim ? -810 : max(-X + le * 2 * X, -1290) + 6, y: phim ? -50 : -150, co: 178, giua: false } };
 }
 
@@ -155,7 +155,7 @@ export async function dungPhim(canvas: HTMLCanvasElement, to: ToHomNay, sau: ToH
   });
 
   /** chỗ của thẻ soạn bài ở thời điểm t: tâm và độ phóng */
-  function choThe(t: number) { const vao = ease(t, 2.931, 3.611), z = L.sk * (1 + 0.05 * vao + 0.05 * ease(t, 3.805, 4.51)); return { x: L.S[0], y: L.S[1], z }; }
+  function choThe(t: number) { const vao = ease(t, 2.931, 3.611), z = L.sk * (1 + (L.doc ? 0.015 : 0.05) * (vao + ease(t, 3.805, 4.51))); return { x: L.S[0], y: L.S[1], z }; }
   function veTo(t: number, n: number) {
     const vao = ease(t, -0.154, 1.06), xoe = spring(t, 0.54, 1.62) * (1 - ease(t, 1.92, 2.56)), dong = ease(t, 1.975, 2.93), th = choThe(t);
     const [hx, hy, hk] = L.to, k0 = L.doc ? 0.74 : 1;
