@@ -97,7 +97,7 @@ export function wordMap(located: Located[]): AlignmentMap {
         const lh = b.c.tops.length > 1 ? b.c.tops[1][1] - b.c.tops[0][1] : 19.3;
         const beyond = b.d > 0.6 * lh && b.c === tops[tops.length - 1] && b.i === b.c.tops.length - 1 && ty > b.c.tops[b.i][1];
         const line = beyond ? b.c.tops.length + Math.round((ty - b.c.tops[b.i][1]) / lh) - 1 : b.i;
-        map.pairs.push({ table: l.row.table, row: l.row.row, treOrd: ord, coPara: b.c.idx, coLine: line, beyond, coLines: b.c.tops.length, dy: 0, treText: t.geo.text, coText: b.c.text });
+        map.pairs.push({ table: l.row.table, row: l.row.row, coCi: l.row.coCi, treCi: l.row.treCi, trePara: t.geo.idx, treOrd: ord, coPara: b.c.idx, coLine: line, beyond, coLines: b.c.tops.length, dy: 0, treText: t.geo.text, coText: b.c.text });
       }
       ord++;
     }

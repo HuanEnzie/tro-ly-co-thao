@@ -8,6 +8,8 @@ import { DATE_RE, THU_TEN, nonEmpty, norm, thuSo } from './text';
 import { DayPlan, DocKind, ParsedDoc, Program, ProgramWeek, Section, WeekDay } from './types';
 
 const isDayStart = (s: string) => /^\s*thứ\s+(hai|ba|tư|năm|sáu|[2-6])(?![\p{L}\p{N}])/iu.test(s);
+/** ngày nghỉ: không có tên hoạt động, ô bên cạnh chỉ ghi “Nghỉ Tết…” */
+const laNghi = (lines: string[]) => { const s = nonEmpty(lines).join(' ').trim(); return s.length < 80 && /^nghỉ(?![\p{L}])/iu.test(s); };
 const firstLine = (lines: string[]) => nonEmpty(lines)[0] ?? '';
 
 function mainTable(doc: DocModel): { tbl: Table; index: number } | null {
@@ -53,7 +55,22 @@ function section(buoi: Section['buoi'], tenRaw: string[], md: string[], cb: stri
   return { buoi, tenLines, ten: tenLines.join(' ').replace(/\s+/g, ' ').trim(), loai, md, cb, co, tre };
 }
 
-function parseDayRow(cells: string[][]): DayPlan {
+const RE_PHAN = /^(?:\d\s*\.\s*(?:HĐ\s*\d)?|[a-e]\s*\.\s+\S)/i;
+/**
+ * File bị trôi hàng (câu trẻ đứng ngang tiêu đề phần, ngang dòng trống) mà số câu trẻ đúng bằng số ý của cô:
+ * câu thứ mấy đi với ý thứ mấy. Còn lại tin chỗ nằm trên giấy.
+ */
+function ghepLai(co: string[], tre: string[], ghep: (number | null)[]): (number | null)[] {
+  const y = co.map((l, i) => (l.trim() && (!RE_PHAN.test(l.trim()) || /kết thúc\s*[:.]\s*\S/i.test(l)) ? i : -1)).filter(i => i >= 0);
+  const cau = tre.map((l, j) => (l.trim() ? j : -1)).filter(j => j >= 0);
+  const troi = cau.filter(j => ghep[j] != null && !y.includes(ghep[j]!)).length;
+  if (y.length !== cau.length || troi < 2) return ghep;
+  const moi = tre.map((): number | null => null);
+  cau.forEach((j, n) => { moi[j] = y[n]; });
+  return moi;
+}
+
+function parseDayRow(cells: string[][], doGiay?: (number | null)[]): DayPlan {
   const [c0, c1 = [], c2 = [], c3 = [], c4 = []] = cells;
   const all0 = c0.map(l => l.trim());
   const head = nonEmpty(c0);
@@ -67,13 +84,18 @@ function parseDayRow(cells: string[][]): DayPlan {
   const [coS, coC] = splitAt(c3, RE_HD1);
   const [mdS, mdC] = splitAt(c1, RE_KT);
   const [cbS, cbC] = splitAt(c2, RE_DDCO);
-  // cột trẻ: cắt cùng vị trí dòng với cột cô (hai cột được căn hàng với nhau)
-  const cut = coC.length ? c3.length - coC.length : c4.length;
+  const ghep = doGiay && ghepLai(c3, c4, doGiay);
+  // cột trẻ: cắt ở câu đầu tiên nằm ngang phần chiều của cô. Đếm đoạn thì sai: hai cột rộng khác nhau nên số đoạn khác nhau
+  const cutCo = coC.length ? c3.length - coC.length : c3.length;
+  const dau = ghep?.findIndex(k => k != null && k >= cutCo) ?? -1;
+  const cut = !coC.length ? c4.length : ghep ? (dau >= 0 ? dau : c4.length) : cutCo;
+  const sang = section('sáng', tenSang, mdS, cbS, coS, c4.slice(0, cut)), chieu = section('chiều', tenChieu, mdC, cbC, coC, c4.slice(cut));
+  if (ghep) { sang.ghep = ghep.slice(0, cut); chieu.ghep = ghep.slice(cut).map(k => (k == null ? null : Math.max(0, k - cutCo))); }
   return {
     thu, thuSo: thuSo(thu), ngay,
-    sang: section('sáng', tenSang, mdS, cbS, coS, c4.slice(0, cut)),
-    chieu: section('chiều', tenChieu, mdC, cbC, coC, c4.slice(cut)),
+    sang, chieu,
     col0: c0,
+    ...(iHoc < 0 && iChieu < 0 && laNghi([...c1, ...c2, ...c3]) ? { nghi: true } : {}),
   };
 }
 
@@ -97,7 +119,7 @@ export function parseDoc(doc: DocModel): ParsedDoc {
     for (const r of mt.tbl.rows) {
       const c0 = r.cells[0]?.lines ?? [];
       if (!isDayStart(firstLine(c0))) continue;
-      const d = parseDayRow(r.cells.map(c => c.lines));
+      const d = parseDayRow(r.cells.map(c => c.lines), r.ghep);
       out.days.push(d);
       const cols: [keyof Section, string][] = [['md', 'Mục đích yêu cầu'], ['cb', 'Chuẩn bị'], ['co', 'Hoạt động của cô'], ['tre', 'Hoạt động của trẻ']];
       for (const s of [d.sang, d.chieu]) {
@@ -120,7 +142,7 @@ export function parseDoc(doc: DocModel): ParsedDoc {
       const head0 = nonEmpty(c0).join(' ');
       const at = (i: number) => (i >= 0 ? r.cells[i]?.lines ?? [] : []);
       const thu = head0.match(/thứ\s+\S+/i)?.[0] ?? '';
-      days.push({ thu: THU_TEN[thuSo(thu)] || thu, thuSo: thuSo(thu), ngay: head0.match(DATE_RE)?.[0]?.replace(/\s/g, '') ?? null, hoc: nonEmpty(at(ci.hoc)), chieu: nonEmpty(at(ci.chieu)) });
+      days.push({ thu: THU_TEN[thuSo(thu)] || thu, thuSo: thuSo(thu), ngay: head0.match(DATE_RE)?.[0]?.replace(/\s/g, '') ?? null, hoc: nonEmpty(at(ci.hoc)), chieu: nonEmpty(at(ci.chieu)), ...(laNghi(at(ci.hoc)) ? { nghi: true } : {}) });
       // ô gộp: nội dung nằm ở ô "restart" (hàng đầu); các hàng sau rỗng
       if (!donTre.length) donTre = at(ci.don);
       if (!theDucSang.length) theDucSang = at(ci.td);

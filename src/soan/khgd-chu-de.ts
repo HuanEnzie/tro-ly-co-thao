@@ -7,6 +7,7 @@
 import type { LinhVuc, Ngay } from '../khgd/types';
 import type { MucTieu } from '../khgd/chi-tiet';
 import { bang, doan, goiDocx, O } from '../kho/docx-lite';
+import { KET, lapTieuDe, toVang } from './trinh-bay';
 import { CO_DIEN, dongKy, ngayDu } from './chung';
 import type { DeTai } from './chung';
 
@@ -60,23 +61,24 @@ export async function taoKhgdChuDe(inp: KhcdInput): Promise<ArrayBuffer> {
   const rong = 16840 - 1134 - 851;
   const S = 26;
   const p: string[] = [];
+  const giu = (x: string) => x.replace('<w:pPr>', '<w:pPr><w:keepNext/>'); // tên mục không nằm trơ cuối trang
   p.push(doan(`CHỦ ĐỀ ${inp.so}: ${inp.tenChuDe.toUpperCase()}`, { bold: true, jc: 'center', after: 0, size: 30 }));
   p.push(doan(`(Thời gian thực hiện ${inp.soTuan} tuần: Từ tuần ${inp.tuanTu} đến tuần ${inp.tuanDen}: Từ ngày ${ngayDu(inp.tu)} đến ngày ${ngayDu(inp.den)})`, { italic: true, jc: 'center', after: 120 }));
   p.push(doan('I. MỤC TIÊU:', { bold: true, jc: 'left' }));
   for (const lv of LV_THU_TU) {
-    p.push(doan(LV_MUC[lv], { bold: true, jc: 'left', after: 0 }));
+    p.push(giu(doan(LV_MUC[lv], { bold: true, jc: 'left', after: 0 })));
     const ds = inp.mucTieu.filter(m => m.linhVuc === lv);
     if (!ds.length) p.push(doan(`- ${CO_DIEN('mục tiêu lĩnh vực này')}`, { after: 0 }));
     for (const m of ds) p.push(doan(`- ${m.cau.replace(/\s+$/, '')}${m.nd.length ? ` (ND ${m.nd.join(', ')})` : ''}`, { after: 0 }));
   }
-  p.push(doan('II. MẠNG NỘI DUNG', { bold: true, jc: 'left', before: 120 }));
+  p.push(giu(doan('II. MẠNG NỘI DUNG', { bold: true, jc: 'left', before: 120 })));
   const n = Math.max(1, inp.nhanh.length);
   const wN = Math.floor(rong / n);
-  p.push(bang([
+  p.push(lapTieuDe(bang([
     inp.nhanh.map(x => ({ dong: [x.ten.toUpperCase(), `(${x.soTuan} tuần)`], bold: true, jc: 'center' as const })),
     inp.nhanh.map(x => ({ dong: x.noiDung.length ? x.noiDung : [CO_DIEN('nội dung nhánh')], dam: /^\*/ })),
-  ], Array(n).fill(wN), { size: S }));
-  p.push(doan('III. MẠNG HOẠT ĐỘNG', { bold: true, jc: 'left', before: 120 }));
+  ], Array(n).fill(wN), { size: S }), 1, true));
+  p.push(giu(doan('III. MẠNG HOẠT ĐỘNG', { bold: true, jc: 'left', before: 120 })));
   const hoc = hoatDongHoc(inp.gioHoc);
   const w5 = Math.floor(rong / 5);
   const cot: O[] = LV_THU_TU.map(lv => {
@@ -87,11 +89,11 @@ export async function taoKhgdChuDe(inp: KhcdInput): Promise<ArrayBuffer> {
     ];
     return { dong, dam: /^(\d+\.|\*)/ };
   });
-  p.push(bang([LV_THU_TU.map(lv => ({ dong: [LV_COT[lv]], bold: true, jc: 'center' as const })), cot], Array(5).fill(w5), { size: S }));
+  p.push(lapTieuDe(bang([LV_THU_TU.map(lv => ({ dong: [LV_COT[lv]], bold: true, jc: 'center' as const })), cot], Array(5).fill(w5), { size: S }), 1, true));
   p.push(doan('', { after: 0 }));
   p.push(bang([[
     { dong: ['', 'NGƯỜI THỰC HIỆN', '', '', '', inp.nguoiThucHien], bold: true, jc: 'center' },
     { dong: [dongKy(inp.ngayKy), 'PHÓ HIỆU TRƯỞNG', '', '', '', inp.phoHieuTruong], bold: true, jc: 'center' },
   ]], [Math.floor(rong / 2), Math.floor(rong / 2)], { vien: false }));
-  return goiDocx(p.join(''), { ngang: true });
+  return goiDocx(toVang(p.join('')) + KET, { ngang: true });
 }

@@ -4,6 +4,7 @@
  */
 import { Issue, ParsedDoc } from '../engine/types';
 import { THU_TEN } from '../engine/text';
+import { cheSo } from '../agent/rieng-tu';
 
 export { SYSTEM, RESPONSE_SCHEMA } from './system';
 
@@ -37,5 +38,5 @@ export function docToText(p: ParsedDoc): string {
 
 export function userMessage(p: ParsedDoc, ruleIssues: Issue[]): string {
   const known = ruleIssues.slice(0, 120).map(i => `- ${i.where}: ${i.message}${i.found ? ` («${i.found.slice(0, 60)}»)` : ''}`).join('\n');
-  return `LỖI MÁY ĐÃ BẮT (không lặp lại):\n${known || '(chưa có)'}\n\nGIÁO ÁN CẦN SOÁT:\n${docToText(p)}`;
+  return cheSo(`LỖI MÁY ĐÃ BẮT (không lặp lại):\n${known || '(chưa có)'}\n\nGIÁO ÁN CẦN SOÁT:\n${docToText(p)}`);
 }

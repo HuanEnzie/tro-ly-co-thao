@@ -5,8 +5,10 @@
  * (thứ 3 tuần lẻ HĐVS, tuần chẵn HĐLĐ; cuối ngày Nêu gương - Vệ sinh - Trả trẻ; cuối tuần Văn nghệ - Nêu gương).
  */
 import type { Ngay, TuanHoc } from '../khgd/types';
+import { cauNhacLe, leTrongTuan } from '../engine/lich-hoc';
 import type { TuanNhanh } from '../khgd/chi-tiet';
 import { bang, doan, goiDocx, O } from '../kho/docx-lite';
+import { KET, lapTieuDe, toVang } from './trinh-bay';
 import { CO_DIEN, coNhieuLuaChon, dongKy, KIEU_AN, ngayDu, ngayNgan, tachDeTai } from './chung';
 
 export type Thu = 2 | 3 | 4 | 5 | 6;
@@ -69,6 +71,9 @@ export function noiDungCt(inp: CtInput): { tuan: CtTuan[]; canQuyet: string[] } 
     }
     out.push({ tuan: t, tieuDe, sang, chieu });
     if (lich.tu && lich.den) {
+      const utc = (x: { y: number; m: number; d: number }) => new Date(Date.UTC(x.y, x.m - 1, x.d));
+      const tu = utc(lich.tu), thuHai = new Date(tu.getTime() - ((tu.getUTCDay() + 6) % 7) * 864e5);
+      for (const n of leTrongTuan({ thuHai, tu, den: utc(lich.den) })) canQuyet.push(`Tuần ${t}: ${cauNhacLe(`thứ ${n.thu}`, n.ngay, n.le)}`);
       const so = Math.round((new Date(lich.den.y, lich.den.m - 1, lich.den.d).getTime() - new Date(lich.tu.y, lich.tu.m - 1, lich.tu.d).getTime()) / 864e5) + 1;
       if (so < 5) canQuyet.push(`Tuần ${t} chỉ học từ ${ngayNgan(lich.tu)} đến ${ngayDu(lich.den)} (${so} ngày) — cô xem các thứ còn lại.`);
     }
@@ -99,12 +104,12 @@ export async function taoChuongTrinhHoc(inp: CtInput): Promise<{ docx: ArrayBuff
     doan(inp.lop, { bold: true, jc: 'left', after: 0, left: 1134 }),
     doan(`CHƯƠNG TRÌNH HỌC: CHỦ ĐỀ ${inp.tenChuDe.toUpperCase()}`, { bold: true, jc: 'center', after: 0, size: 30 }),
     doan(`NĂM HỌC ${inp.namHoc}`, { bold: true, jc: 'center', after: 120 }),
-    bang(rows, widths, { size: S }),
+    lapTieuDe(bang(rows, widths, { size: S }), 2),
     doan(dongKy(inp.ngayKy), { italic: true, jc: 'right', before: 120 }),
     bang([[
       { dong: ['NGƯỜI XÂY DỰNG', '', '', '', inp.nguoiXayDung], bold: true, jc: 'center' },
       { dong: ['HIỆU TRƯỞNG', '', '', '', inp.hieuTruong], bold: true, jc: 'center' },
     ]], [Math.floor(rong / 2), Math.floor(rong / 2)], { vien: false }),
   ].join('');
-  return { docx: await goiDocx(body, { ngang: true }), canQuyet };
+  return { docx: await goiDocx(toVang(body) + KET, { ngang: true }), canQuyet };
 }

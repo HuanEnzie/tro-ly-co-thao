@@ -344,6 +344,8 @@ export type { PairRow };
 // ======================================================================================
 export interface AlignPair {
   table: number; row: number;
+  coCi: number; treCi: number; // ô thứ mấy trong hàng
+  trePara: number;     // chỉ số đoạn trẻ trong ô (tính cả đoạn rỗng)
   treOrd: number;      // đoạn trẻ có chữ thứ mấy trong ô (từ 0)
   coPara: number;      // đoạn cô (chỉ số tuyệt đối trong ô, tính cả đoạn rỗng)
   coLine: number;      // dòng thứ mấy của đoạn cô (từ 0); có thể >= số dòng nếu trẻ nằm dưới hết chữ của cô
@@ -373,13 +375,14 @@ function pairsOfRow(r: PairRow): AlignPair[] {
     const last = co[co.length - 1];
     const lastBottom = lastTextBottom(co);
     let pair: AlignPair;
+    const chung = { table: r.table, row: r.row, coCi: r.coCi, treCi: r.treCi, trePara: tp.idx };
     if (best && best.d <= tolOf(co[best.k]) + 1e-6) {
-      pair = { table: r.table, row: r.row, treOrd: ord, coPara: best.k, coLine: best.i, beyond: false, coLines: co[best.k].lines, dy: T - lineTop(co[best.k], best.i), treText: tp.text, coText: co[best.k].text };
+      pair = { ...chung, treOrd: ord, coPara: best.k, coLine: best.i, beyond: false, coLines: co[best.k].lines, dy: T - lineTop(co[best.k], best.i), treText: tp.text, coText: co[best.k].text };
     } else if (T >= lastBottom - tolOf(last)) {
       const i = last.lines + Math.round((T - lastBottom) / last.lineH);
-      pair = { table: r.table, row: r.row, treOrd: ord, coPara: last.idx, coLine: i, beyond: true, coLines: last.lines, dy: T - lineTop(last, i), treText: tp.text, coText: last.text };
+      pair = { ...chung, treOrd: ord, coPara: last.idx, coLine: i, beyond: true, coLines: last.lines, dy: T - lineTop(last, i), treText: tp.text, coText: last.text };
     } else {
-      pair = { table: r.table, row: r.row, treOrd: ord, coPara: best!.k, coLine: best!.i, beyond: false, coLines: co[best!.k].lines, dy: T - lineTop(co[best!.k], best!.i), treText: tp.text, coText: co[best!.k].text };
+      pair = { ...chung, treOrd: ord, coPara: best!.k, coLine: best!.i, beyond: false, coLines: co[best!.k].lines, dy: T - lineTop(co[best!.k], best!.i), treText: tp.text, coText: co[best!.k].text };
     }
     out.push(pair);
     ord++;
@@ -412,6 +415,15 @@ export interface AlignChange {
 export interface RealignResult { xml: string; changes: AlignChange[]; unresolved: string[] }
 
 const stripIds = (p: string) => p.replace(/\sw14:(paraId|textId)="[^"]*"/g, '');
+
+/** ô “rỗng” để đo đoạn văn khi đang dựng file (chưa có hàng thật): cùng kiểu bảng, bề rộng ô (twip) */
+export function oDo(tblPrXml: string, styles: string | undefined, widthTw: number): CellGeo {
+  const db = parseStyles(styles);
+  const cm = tblPrXml.match(/<w:tblCellMar>([\s\S]*?)<\/w:tblCellMar>/)?.[1] ?? '';
+  const side = (n: string, d: number) => num(attr(cm.match(new RegExp(`<w:${n}\\b[^>]*>`))?.[0] ?? '', 'w')) ?? d;
+  const ctx: TblCtx = { db, tblStyle: styleChain(db, attr(tblPrXml.match(/<w:tblStyle\b[^>]*>/)?.[0] ?? '', 'val')), marL: side('left', side('start', 108)), marR: side('right', side('end', 108)), marT: side('top', 0) };
+  return { paras: [], height: 0, ctx, widthTw, marL: ctx.marL, marR: ctx.marR, s: 0, e: 0 };
+}
 
 /** đo 1 đoạn <w:p> (chuỗi XML) như thể nó nằm trong ô này */
 export function measureInCell(cell: CellGeo, pXml: string): ParaGeo {

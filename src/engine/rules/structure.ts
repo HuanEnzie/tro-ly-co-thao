@@ -68,6 +68,9 @@ function checkSection(thu: string, s: Section, out: Issue[]) {
       add({ rule: 'cau-truc.muc', level: 'xem', where: `${where} – Hoạt động của cô`, found: co.find(l => /củng cố/i.test(l)), message: 'Cấu trúc bài soạn (Khám phá) ghi “b. Luyện tập (chơi các TC)”, file đang ghi “Củng cố”.', fix: 'b. Luyện tập:' });
       continue;
     }
+    // bài có tổ chức trò chơi / củng cố bằng hình thức khác, chỉ thiếu tên mục: nhắc, không phải lỗi nặng
+    const coPhan = /luyện tập/i.test(label) ? /trò chơi|(?<!\p{L})tc\s*\d/u.test(coText) : /^Củng cố/.test(label) && /ngâm thơ|phổ nhạc|đóng kịch|video|trò chơi|thi đua|đọc lại|kể lại/.test(coText);
+    if (coPhan) { add({ rule: 'cau-truc.muc', level: 'xem', where: `${where} – Hoạt động của cô`, message: `Bài đã có nội dung nhưng chưa ghi tên mục “${label}” như cấu trúc bài soạn.` }); continue; }
     add({ rule: 'cau-truc.muc', level: s.buoi === 'sáng' ? 'nang' : 'xem', where: `${where} – Hoạt động của cô`, message: `Theo cấu trúc bài soạn (${s.ten}), còn thiếu phần “${label}”.` });
   }
   if (NEED_SUMMARY.includes(kind) && !/tóm tắt|nói nd|nội dung/.test(coText))
@@ -92,6 +95,7 @@ export function checkStructure(p: ParsedDoc): Issue[] {
       out.push({ rule: 'trinh-bay.ten-thu', level: 'chinh-ta', where: 'Tên các ngày', source: 'luat', found: digit.map(d => d.thu).join(', '),
         message: 'Tên thứ ghi chưa thống nhất: chỗ ghi chữ (Thứ hai, Thứ ba), chỗ ghi số.', fix: digit.map(d => THU_TEN[d.thuSo]).join(', ') });
     for (const d of p.days) {
+      if (d.nghi) continue;
       const thu = THU_TEN[d.thuSo] || d.thu;
       checkSection(thu, d.sang, out);
       checkSection(thu, d.chieu, out);

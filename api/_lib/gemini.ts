@@ -4,7 +4,18 @@
  * danh sách lấy từ GEMINI_MODELS, model chạy tốt được ưu tiên ở lần gọi sau.
  */
 export class ApiError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  /** thuLai: lỗi tạm thời, trình duyệt tự gọi lại được */
+  constructor(public status: number, message: string, public thuLai = false) { super(message); }
+}
+
+/** đổi lỗi của Gemini (tiếng Anh) thành câu cô đọc hiểu; nguyên văn chỉ ghi ở nhật ký máy chủ */
+export function loiChoCo(nguyenVan: string): ApiError {
+  console.error('[gemini]', nguyenVan.slice(0, 300));
+  if (/quota|exhausted|\b429\b|rate limit/i.test(nguyenVan)) return new ApiError(429, 'Máy AI tạm hết lượt. Cô đợi khoảng một phút rồi bấm Thử lại, việc đã làm vẫn còn.');
+  if (/api key|permission|unauthenticated|\b40[13]\b/i.test(nguyenVan)) return new ApiError(503, 'Trợ lý chưa dùng được vì khoá AI của máy chủ có vấn đề. Cô báo người quản lý web giúp em.');
+  if (/token count|too large|exceeds the maximum/i.test(nguyenVan)) return new ApiError(413, 'Cuộc trò chuyện dài quá. Cô mở cuộc trò chuyện mới nhé.');
+  if (/high demand|overloaded|unavailable|internal|không gọi được|không trả lời|\b(?:500|502|503|504)\b/i.test(nguyenVan)) return new ApiError(503, 'Máy AI đang bận. Cô đợi một chút rồi bấm Thử lại, việc đã làm vẫn còn.', true);
+  return new ApiError(502, 'Trợ lý chưa trả lời được câu này. Cô bấm Thử lại, hoặc mở cuộc trò chuyện mới rồi nhắn lại nhé.');
 }
 
 export interface GeminiResult { text: string; model: string; tokensIn: number; tokensOut: number; finish?: string }
@@ -16,6 +27,8 @@ export const geminiReady = () => !!keyOf();
 
 let preferred = 0;
 let doiLuc = 0; // lúc chuyển sang mô hình dự phòng
+// soạn bài / soát giáo án không cần ra chữ ngay nên có thứ tự riêng: chỉ đổi mô hình khi mô hình chính hỏng, không đổi vì chat thấy nó chậm
+let uuTien = 0, uuTienLuc = 0;
 
 export async function callGemini(req: {
   system: string;
@@ -28,8 +41,11 @@ export async function callGemini(req: {
   if (!key) throw new ApiError(503, 'Máy chủ chưa có key Gemini (GEMINI_API_KEY).');
   const list = models();
   let lastError = 'Gemini không trả lời.';
+  const het = Date.now() + (req.timeoutMs ?? 105_000); // máy chủ chỉ được chạy 120 giây cho cả các lần đổi mô hình
+  if (uuTien && Date.now() - uuTienLuc > 600_000) uuTien = 0;
+  const dau = uuTien;
   for (let k = 0; k < list.length; k++) {
-    const i = (preferred + k) % list.length;
+    const i = (dau + k) % list.length;
     const model = list[i];
     // soát giáo án cần suy nghĩ một chút; model 2.5 dùng ngân sách token, model 3.x dùng mức
     const thinking = model.startsWith('gemini-2.5') ? { thinkingBudget: 1024 } : { thinkingLevel: 'low' };
@@ -45,7 +61,9 @@ export async function callGemini(req: {
       },
     };
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), req.timeoutMs ?? 90_000);
+    const con = het - Date.now();
+    if (con < 3_000) break;
+    const timer = setTimeout(() => ctrl.abort(), k < list.length - 1 ? Math.min(con, 60_000) : con);
     let res: Response;
     try {
       res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -66,7 +84,7 @@ export async function callGemini(req: {
       error?: { message?: string };
     } | null;
     if (res.ok && data?.candidates?.length) {
-      preferred = i;
+      if (uuTien !== i) { uuTien = i; uuTienLuc = Date.now(); }
       const c = data.candidates[0];
       const u = data.usageMetadata ?? {};
       return {
@@ -79,8 +97,9 @@ export async function callGemini(req: {
     }
     lastError = data?.error?.message ?? `Gemini lỗi ${res.status}.`;
     if (![400, 404, 429, 500, 502, 503, 504].includes(res.status)) break;
+    if (k < list.length - 1) console.warn(`[gemini] ${model} lỗi ${res.status}, chuyển ${list[(dau + k + 1) % list.length]}`);
   }
-  throw new ApiError(502, /quota|exhausted|429/i.test(lastError) ? 'Gemini đang hết hạn mức (key miễn phí), thử lại sau.' : lastError);
+  throw loiChoCo(lastError);
 }
 
 // ---------------------------------------------------------------------------
@@ -209,7 +228,7 @@ export async function callGeminiChat(req: {
           dang--;
           if (xong || (thang >= 0 && thang !== luot)) return; // lượt thua cuộc bị dừng: không phải lỗi
           if (req.signal?.aborted) { xong = true; clearTimeout(hen); hong(new ApiError(499, 'Đã dừng.')); return; }
-          if (e.dung || thang === luot || (!dang && ke >= list.length)) { xong = true; clearTimeout(hen); huyHet(); hong(new ApiError(502, /quota|exhausted|429/i.test(e.message) ? 'Gemini đang hết hạn mức, cô thử lại sau ít phút.' : /high demand|overloaded/i.test(e.message) ? 'Máy chủ AI đang quá tải, cô bấm Thử lại sau ít phút.' : e.message)); return; }
+          if (e.dung || thang === luot || (!dang && ke >= list.length)) { xong = true; clearTimeout(hen); huyHet(); hong(loiChoCo(e.message)); return; }
           chay();
         });
         // mô hình này lâu quá chưa ra chữ: gọi thêm mô hình sau, ai có trước thì dùng

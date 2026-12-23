@@ -6,7 +6,8 @@
  */
 import { classify } from '../engine/rules/structure';
 import { isRoutineLine, programWeek } from '../engine/rules/program';
-import { THU_TEN, expectedYear, norm } from '../engine/text';
+import { cauNhacLe, fmtUtc, khoangTuan, ngayLe } from '../engine/lich-hoc';
+import { THU_TEN, norm } from '../engine/text';
 import type { Program } from '../engine/types';
 import type { Buoi, DayFrame, LessonStep, NameLine, SlotFrame, Thu, WeekFrame } from './types';
 
@@ -19,16 +20,8 @@ export const RE_CHO_DIEN = /\[Cô (?:điền|đối chiếu)[^\]]*\]/g;
 export const HAS_CHO_DIEN = /\[Cô (?:điền|đối chiếu)[^\]]*\]/;
 
 // ---------- ngày tháng
-const pad = (n: number) => String(n).padStart(2, '0');
-const fmt = (d: Date) => `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
-
-/** "(từ  23/11 đến 27/11/ 2026)" -> ngày đầu tuần (thứ hai); năm theo năm học 2026–2027 */
-export function startOfWeek(khoang: string): Date | null {
-  const m = khoang.match(/từ\s*(\d{1,2})\s*\/\s*(\d{1,2})/i);
-  if (!m) return null;
-  return new Date(Date.UTC(expectedYear(+m[2]), +m[2] - 1, +m[1]));
-}
-export const dateOf = (start: Date, thu: number) => fmt(new Date(start.getTime() + (thu - 2) * 86400000));
+const ngayThu = (thuHai: Date, thu: number) => new Date(thuHai.getTime() + (thu - 2) * 86400000);
+export const dateOf = (start: Date, thu: number) => fmtUtc(ngayThu(start, thu));
 
 // ---------- tách tên hoạt động từ ô chương trình
 /** bỏ gạch đầu dòng, gộp khoảng trắng, sửa khoảng trắng quanh dấu hai chấm (chỉ trình bày, không đổi chữ) */
@@ -49,6 +42,7 @@ export function deTaiOf(ten: string): string {
 /** tên cốt lõi dùng trong câu của cô: bỏ “Dạy hát”, “Dạy trẻ đọc ca dao”… và dấu ngoặc kép lệch */
 export function coreOf(deTai: string): string {
   return deTai
+    .replace(/^\[Cô điền:[^\]]*\]\s*:?\s*(?=\S)/, '')
     .replace(/^(dạy hát|dạy vận động|ôn hát|ôn vận động|dạy trẻ (?:đọc|chơi)(?: trò chơi dân gian| ca dao| đồng dao)?|trò chơi dân gian|ca dao|đồng dao)\s*:?\s*/i, '')
     .replace(/[“”"‘’]/g, '').replace(/[.\s]+$/, '').trim() || deTai;
 }
@@ -70,9 +64,9 @@ export const hdTuan = (tuan: number) => (tuan % 2 === 0 ? 'HĐLĐ' : 'HĐVS');
 export function weekFrame(prog: Program, tuan: number, thuChon?: Thu[]): WeekFrame {
   const w = programWeek(prog, tuan);
   if (!w) throw new Error(`Chương trình không có tuần ${tuan}.`);
-  const start = startOfWeek(w.khoang);
-  if (!start) throw new Error(`Chương trình tuần ${tuan} không ghi ngày (“từ … đến …”).`);
-  const canQuyet: string[] = [];
+  const k = khoangTuan(w.khoang, tuan);
+  if (!k) throw new Error(`Chương trình tuần ${tuan} không ghi ngày (“từ … đến …”).`);
+  const canQuyet: string[] = k.lech ? [k.lech] : [];
   const days: DayFrame[] = [];
   const want = hdTuan(tuan), wrong = want === 'HĐLĐ' ? 'HĐVS' : 'HĐLĐ';
   for (const thu of THU_LIST) {
@@ -87,11 +81,15 @@ export function weekFrame(prog: Program, tuan: number, thuChon?: Thu[]): WeekFra
     if (!sang.ten) canQuyet.push(`${THU_TEN[thu]} sáng: chương trình chưa ghi tên hoạt động.`);
     if (new RegExp(wrong, 'i').test(chieu.ten)) canQuyet.push(`${THU_TEN[thu]} chiều: chương trình ghi ${wrong} nhưng tuần ${tuan} là tuần ${tuan % 2 ? 'lẻ (HĐVS)' : 'chẵn (HĐLĐ)'}.`);
     const cuoiNgay = [...(/nêu gương/i.test(chieu.ten) ? [] : [thu === 6 ? '- Nêu gương cuối tuần' : '- Nêu gương']), '- Vệ sinh - Trả trẻ'];
-    days.push({ thu, thuTen: THU_TEN[thu], ngay: dateOf(start, thu), sang, chieu, cuoiNgay });
+    const d = ngayThu(k.thuHai, thu), ngay = fmtUtc(d), le = ngayLe(d);
+    const nghi = d < k.tu || d > k.den ? (/Tết Nguyên đán/.test(le) ? 'Nghỉ Tết Nguyên Đán' : 'Nghỉ') : undefined;
+    if (nghi) canQuyet.push(`${THU_TEN[thu]} ${ngay}: chương trình chỉ học từ ${fmtUtc(k.tu)} đến ${fmtUtc(k.den)}, em ghi “${nghi}”.${sang.ten ? ` Đề tài “${sang.tenDeTai}” chưa có ngày dạy.` : ''}`);
+    else if (le) canQuyet.push(cauNhacLe(THU_TEN[thu], ngay, le));
+    days.push({ thu, thuTen: THU_TEN[thu], ngay, sang, chieu, cuoiNgay, ...(nghi ? { nghi } : {}) });
   }
   const t3 = days.find(d => d.thu === 3);
   if (t3 && !new RegExp(want, 'i').test(t3.chieu.ten)) canQuyet.push(`Tuần ${tuan} là tuần ${tuan % 2 ? 'lẻ' : 'chẵn'}: thứ ba chiều nên có ${want}, chương trình ghi “${t3.chieu.ten}”.`);
-  return { tuan, nhanh: w.nhanh.trim(), tuNgay: fmt(start), denNgay: fmt(new Date(start.getTime() + 4 * 86400000)), tuanChan: tuan % 2 === 0, days, canQuyet };
+  return { tuan, nhanh: w.nhanh.trim(), thuHai: fmtUtc(k.thuHai), tuNgay: fmtUtc(k.tu), denNgay: fmtUtc(k.den), tuanChan: tuan % 2 === 0, days, canQuyet };
 }
 
 // ---------- gợi ý câu cho trẻ ngang hàng câu của cô (kế hoạch mục 4)
@@ -100,6 +98,7 @@ export function suggestTre(coLine: string): string {
   if (/^\+/.test(t)) return '';               // ý nhỏ trong mục đàm thoại, đã có dòng "Trẻ trả lời" ở trên
   const s = norm(t.replace(/^[-+*\s]+/, ''));
   if (!s) return '';
+  if (/(^| )ra (sân )?(chơi|ngoài)( |$)/.test(s)) return '- Trẻ ra chơi';
   if (/\?\s*$/.test(t) || /^(cô hỏi|hỏi trẻ|con thấy|đàm thoại|trò chuyện)/.test(s)) return '- Trẻ trả lời';
   if (/^(cô )?(làm mẫu|cho trẻ quan sát|cho trẻ xem|trẻ quan sát|xem )/.test(s)) return '- Trẻ quan sát';
   if (/^cô (cho trẻ )?(hát|kể|đọc|khái quát|nhận xét|tóm|giới thiệu|nói cách|giải thích|phân tích)|cho trẻ nghe|^cô nói|^tóm tắt|^giáo dục/.test(s)) return '- Trẻ lắng nghe';
@@ -125,7 +124,38 @@ const MD = (extra = '') => [
 const CB = (co: string[] = [], tre: string[] = []) => ['* ĐD của cô:', ...(co.length ? co : [`- ${cd('đồ dùng, bài giảng điện tử…')}`]), '* ĐD của trẻ:', ...(tre.length ? tre : ['- Chỗ ngồi hợp lý.', '- Trang phục gọn gàng.'])];
 const HD1 = (c = `- ${cd('hát/trò chuyện dẫn dắt vào bài')}`) => st('1. HĐ 1: Gây hứng thú:', [c], ['- Trẻ hát, trò chuyện']);
 const HD2 = () => st('2. HĐ 2: Bài mới:');
-const HD3 = (c = 'Cô nhận xét, khen trẻ; chuyển hoạt động.', t = '- Trẻ ra chơi') => st('3. HĐ 3: Kết thúc:', [/^[-+*]/.test(c) ? c : `- ${c}`], [t]);
+/** HĐ 3 mặc định: mỗi nội dung một dòng */
+export const KET_THUC = { co: ['- Cô nhận xét, khen trẻ.', '- Cho trẻ ra chơi.'], tre: ['- Trẻ lắng nghe', '- Trẻ ra chơi'] };
+const HD3 = (giua: string[] = []) => st('3. HĐ 3: Kết thúc:', [KET_THUC.co[0], ...giua.map(x => `- ${x}`), KET_THUC.co[1]]);
+
+const RE_KET_THUC = /^3\s*\.\s*(?:HĐ\s*3\s*[:.]?\s*)?Kết\s*thúc\s*[:.]?\s*(.*)$/is;
+/**
+ * Cách trình bày cô đã chốt: “3. HĐ 3: Kết thúc:” là tiêu đề đậm đứng riêng, từng nội dung (nhận xét, hát, ra chơi) một dòng “- …” không đậm.
+ * Chỉ tách dòng, không đổi câu chữ.
+ */
+export function tachKetThuc(steps: LessonStep[]): LessonStep[] {
+  return steps.map(s => {
+    const m = s.phan.match(RE_KET_THUC);
+    if (!m) return s;
+    const goc = [...(m[1].trim() ? [{ co: m[1].trim(), tre: s.co.length ? '' : s.tre.filter(Boolean).join('\n') }] : []), ...s.co.map((co, i) => ({ co, tre: s.tre[i] ?? '' }))];
+    if (!goc.length) return { ...s, phan: '3. HĐ 3: Kết thúc:' };
+    const co: string[] = [], tre: string[] = [];
+    for (const g of goc) {
+      const y = g.co.replace(/^[-+*•]\s*/, '').split(/;\s*|(?<=[.!])\s+(?=\p{Lu})|,\s*(?=(?:cho trẻ |trẻ )?(?:hát|ra (?:sân |ngoài )?(?:chơi|dạo chơi)|chuyển hoạt động))/u).map(x => x.trim()).filter(Boolean);
+      const dong = y.map(x => `- ${x[0].toUpperCase()}${x.slice(1)}`);
+      const t = dong.map(suggestTre);
+      const coSan = new Set<number>();
+      for (const cau of g.tre.split('\n').filter(Boolean)) { // câu trẻ có sẵn: đặt cạnh ý cùng loại (ra chơi / hát), không có thì cạnh ý đầu
+        const loai = norm(cau).match(/ra (?:sân )?chơi|ra ngoài|hát/)?.[0];
+        const at = Math.max(0, loai ? dong.findIndex(x => norm(x).includes(loai) || (loai !== 'hát' && /chuyển hoạt động/i.test(x))) : 0);
+        t[at] = coSan.has(at) ? `${t[at]}\n${cau}` : cau;
+        coSan.add(at);
+      }
+      co.push(...dong); tre.push(...t);
+    }
+    return { phan: '3. HĐ 3: Kết thúc:', co, tre };
+  });
+}
 
 /** "Dạy hát Bác đưa thư vui tính" -> "Bác đưa thư vui tính" */
 export function songName(deTai: string): string {
@@ -157,7 +187,7 @@ export function khungTiet(kind: Kind, deTai: string): Khung {
             `* TCVĐ: ${cd('tên trò chơi, cách chơi, luật chơi')}`,
           ], ['- Trẻ tập bài tập', '', '- Trẻ lắng nghe', '- Trẻ quan sát', '- Trẻ quan sát, lắng nghe', '- Trẻ thực hiện mẫu', '', '- Trẻ thực hiện', '- Trẻ nói tên bài tập', '- Trẻ chơi trò chơi']),
           st('c. Hồi tĩnh:', ['- Đi lại nhẹ nhàng.'], ['- Trẻ đi nhẹ nhàng']),
-          HD3('Cô nhận xét, khen trẻ.', '- Trẻ ra chơi'),
+          HD3(),
         ],
       };
     case 'truyen':
@@ -176,7 +206,7 @@ export function khungTiet(kind: Kind, deTai: string): Khung {
             `* Giáo dục trẻ ${cd('ý nghĩa của truyện')}`,
           ], ['- Trẻ quan sát, lắng nghe', '- Trẻ lắng nghe', '- Trẻ trả lời', '', '']),
           st('c. Củng cố (lần 3):', [`- Cho trẻ xem video truyện ${q}.`], ['- Trẻ xem video']),
-          HD3('Ra chơi.'),
+          HD3(),
         ],
       };
     case 'tho':
@@ -194,7 +224,7 @@ export function khungTiet(kind: Kind, deTai: string): Khung {
           ], ['- Trẻ quan sát, lắng nghe', '- Trẻ trả lời', '']),
           st('c. Trẻ đọc thơ:', ['- Cô cho cả lớp, tổ, nhóm, cá nhân trẻ đọc thơ cùng cô.', '- Cô chú ý sửa sai, khuyến khích trẻ đọc diễn cảm.'], ['- Trẻ đọc thơ', '- Trẻ đọc thơ']),
           st('d. Củng cố:', ['- Cho trẻ đọc lại bài thơ theo hình thức khác (đọc theo tranh, đọc nối câu).'], ['- Trẻ đọc thơ']),
-          HD3('Cô nhận xét, khen trẻ.'),
+          HD3(),
         ],
       };
     case 'tao-hinh':
@@ -225,7 +255,7 @@ export function khungTiet(kind: Kind, deTai: string): Khung {
           ], ['- Trẻ lắng nghe', '- Trẻ lắng nghe', '- Trẻ hát']),
           st('b. Vận động:', ['- Cô gợi ý cho trẻ vận động minh họa theo nhịp bài hát.', '- Cho trẻ vận động theo nhạc.'], ['- Trẻ vận động', '- Trẻ vận động']),
           st('c. Nghe hát / trò chơi âm nhạc:', [`- ${cd('bài hát nghe hoặc trò chơi âm nhạc')}`], ['- Trẻ lắng nghe']),
-          HD3('Cô nhận xét, khen trẻ.', '- Trẻ hát, ra chơi'),
+          HD3([`Cho trẻ hát lại bài “${song}”.`]),
         ],
       };
     }
@@ -238,7 +268,7 @@ export function khungTiet(kind: Kind, deTai: string): Khung {
           HD2(),
           st('a. Quan sát + đàm thoại:', [`- Cho trẻ quan sát ${cd('tranh/video/vật thật về đề tài')}.`, '- Đàm thoại:', `+ ${cd('câu hỏi đàm thoại')}`, `* Giáo dục trẻ ${cd('nội dung giáo dục')}`], ['- Trẻ quan sát', '- Trẻ trả lời', '', '']),
           st('b. Luyện tập (chơi các trò chơi):', [`- TC1: ${cd('tên trò chơi, cách chơi, luật chơi')}`, `- TC2: ${cd('tên trò chơi, cách chơi, luật chơi')}`], ['- Trẻ chơi trò chơi', '- Trẻ chơi trò chơi']),
-          HD3('Cô nhận xét, khen trẻ.'),
+          HD3(),
         ],
       };
     case 'lqvt':
@@ -250,7 +280,7 @@ export function khungTiet(kind: Kind, deTai: string): Khung {
           HD2(),
           st('a. Dạy bài mới:', [`- Cô giới thiệu ${q}.`, `- ${cd('cách dạy trẻ: làm mẫu, hướng dẫn trẻ thực hiện')}`], ['- Trẻ lắng nghe', '- Trẻ thực hiện']),
           st('b. Luyện tập củng cố:', [`- ${cd('trò chơi / bài tập luyện tập')}`], ['- Trẻ chơi']),
-          HD3('Cô nhận xét, khen trẻ.'),
+          HD3(),
         ],
       };
     case 'lqcc':
@@ -262,7 +292,7 @@ export function khungTiet(kind: Kind, deTai: string): Khung {
           HD2(),
           st('a. Làm quen chữ / tập đồ chữ:', [`- ${cd('các bước: xem tranh – từ, phát âm, cấu tạo chữ, giới thiệu chữ in hoa, in thường, viết thường')}`], ['- Trẻ quan sát, phát âm']),
           st('b. Trò chơi:', [`- TC1: ${cd('trò chơi với chữ cái')}`, `- TC2: ${cd('trò chơi với chữ cái')}`], ['- Trẻ chơi trò chơi', '- Trẻ chơi trò chơi']),
-          HD3('Cô nhận xét, khen trẻ.'),
+          HD3(),
         ],
       };
     case 'lao-dong':
@@ -272,14 +302,14 @@ export function khungTiet(kind: Kind, deTai: string): Khung {
         cb: CB(['- GAĐT', `- ${cd('đồ dùng lao động / vệ sinh')}`], ['- Trang phục gọn gàng.']),
         steps: [
           HD1(`- Cho trẻ hát bài ${cd('bài hát phù hợp')}, trò chuyện…`),
-          st(`2. HĐ 2: Bài mới: Hướng dẫn trẻ ${core.replace(/^hướng dẫn trẻ\s*/i, '').toLowerCase()}`, [
+          st(`2. HĐ 2: Bài mới: Hướng dẫn trẻ ${HAS_CHO_DIEN.test(core) ? core : core.replace(/^hướng dẫn trẻ\s*/i, '').toLowerCase()}`, [
             `- Cô giới thiệu tên hoạt động ${q}.`,
             '- Cô làm mẫu lần 1.',
             `- Cô làm mẫu lần 2 và phân tích: ${cd('các bước thực hiện')}`,
             '- Cô cho trẻ lần lượt thực hiện theo tổ, cô bao quát và giúp đỡ trẻ (nếu cần).',
             '- Giáo dục trẻ có ý thức giữ gìn, gọn gàng, ngăn nắp.',
           ], ['- Trẻ lắng nghe', '- Trẻ quan sát', '- Trẻ quan sát, lắng nghe', '- Trẻ thực hiện', '- Trẻ lắng nghe']),
-          HD3('Cô nhận xét, khen trẻ.', '- Trẻ hát'),
+          HD3(),
         ],
       };
     case 'tcdg':
@@ -316,7 +346,7 @@ export function khungTiet(kind: Kind, deTai: string): Khung {
             '- Cô nhận xét, tặng cờ cho trẻ ngoan, nhắc nhở, động viên trẻ chưa ngoan.',
             '- Nêu gương cuối tuần: trẻ bình cờ bé ngoan trong tuần; cô nhận xét, tặng bé ngoan cho trẻ đủ tiêu chuẩn.',
           ], ['', '- Trẻ hát, múa, đọc thơ', '', '- Trẻ lắng nghe', '- Trẻ nêu gương', '- Trẻ lắng nghe', '- Trẻ bình cờ']),
-          HD3('Cô khen, động viên trẻ.', '- Trẻ ra chơi'),
+          HD3(),
         ],
       };
     default:
