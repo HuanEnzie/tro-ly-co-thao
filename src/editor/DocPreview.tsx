@@ -12,6 +12,7 @@ import { renderAsync } from 'docx-preview';
 import type { Level } from '../engine/types';
 import { alignParas, alignStats } from './align';
 import { listAllParagraphTexts, listCells, readDocumentXml, type EditableCell } from './cell-edit';
+import { kieuCuon } from '../ui/lop';
 import './editor.css';
 
 export interface PreviewHighlight { paraIndex?: number; text?: string; level: Level }
@@ -199,7 +200,7 @@ export default function DocPreview({ data, highlights, focus, onSelectCell, sele
     daCuon.current = focus;
     const r = el.getBoundingClientRect(), hr = h.getBoundingClientRect();
     const khuat = r.left < hr.left || r.left > hr.right - 60; // điện thoại: cột cần xem nằm ngoài khung
-    h.scrollTo({ top: h.scrollTop + (r.top - hr.top) - hr.height / 3, left: khuat ? h.scrollLeft + (r.left - hr.left) - 12 : h.scrollLeft, behavior: 'smooth' });
+    h.scrollTo({ top: h.scrollTop + (r.top - hr.top) - hr.height / 3, left: khuat ? h.scrollLeft + (r.left - hr.left) - 12 : h.scrollLeft, behavior: kieuCuon() });
   }, [focus, ready, busy]);
 
   // ---- ô đang chọn ----

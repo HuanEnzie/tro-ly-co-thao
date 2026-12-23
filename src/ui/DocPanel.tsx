@@ -4,6 +4,7 @@ import { capNhatNhap, laNhap, layTaiLieu, luuTaiLieu, taiVe, type TaiLieu } from
 import { useChat } from './chat';
 import FileIcon from './FileIcon';
 import { Icon } from './Icons';
+import { nutVuaBam, traConTro } from './lop';
 import { dongFile, go, layChuY, moFile, RONG, useMedia, useRoute, useXem } from './router';
 import { useSession } from './session';
 
@@ -48,9 +49,9 @@ export default function DocPanel() {
   // che cả màn hình: đưa con trỏ vào khung, đóng thì trả về nút vừa bấm
   useEffect(() => {
     if (!id || rong) return;
-    const truoc = document.activeElement as HTMLElement | null;
+    const truoc = nutVuaBam();
     khung.current?.focus({ preventScroll: true });
-    return () => { requestAnimationFrame(() => { if (truoc?.isConnected && (document.activeElement === document.body || !document.activeElement)) truoc.focus({ preventScroll: true }); }); };
+    return () => traConTro(truoc);
   }, [!!id, rong]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {

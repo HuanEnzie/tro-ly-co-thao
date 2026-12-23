@@ -4,6 +4,7 @@ import { ChatContent, layTaiLieu, onKhoChange, taiVeId } from '../../kho/db';
 import { dongMoi, useChat, type Kem } from '../chat';
 import FileIcon, { kieuTuTen } from '../FileIcon';
 import { Icon } from '../Icons';
+import { kieuCuon } from '../lop';
 import Md from '../Md';
 import { href, moFile, ROUTES, useMedia, useXem, type RouteId } from '../router';
 import { useSession } from '../session';
@@ -129,7 +130,12 @@ function Nhap({ dau }: { dau: boolean }) {
   }, [tiep, passcode, c]);
   const chuot = useMedia('(pointer: fine)');
   useLayoutEffect(() => { const t = ta.current; if (t) { t.style.height = 'auto'; t.style.height = `${Math.min(t.scrollHeight, 200)}px`; } }, [c.nhap]);
-  useEffect(() => { if (c.focus) ta.current?.focus(); }, [c.focus]);
+  useEffect(() => {
+    if (!c.focus) return;
+    ta.current?.focus();
+    const h = window.setTimeout(() => ta.current?.focus(), 200); // điện thoại: khung file che ở trên vừa đóng xong mới nhận được con trỏ
+    return () => window.clearTimeout(h);
+  }, [c.focus]);
   const canMa = c.canMa || (!!c.st?.passcode && !passcode);
   const co = !!c.nhap.trim() || c.kem.length > 0;
   return (
@@ -177,7 +183,7 @@ export default function TroLy() {
   const bam = useRef(true); // đang ở cuối thì cuộn theo; cô kéo lên đọc thì để yên
   const [xa, setXa] = useState(false);
   const [over, setOver] = useState(false);
-  const xuong = (muot = false) => { const e = cuon.current; e?.scrollTo({ top: e.scrollHeight, behavior: muot ? 'smooth' : 'auto' }); };
+  const xuong = (muot = false) => { const e = cuon.current; e?.scrollTo({ top: e.scrollHeight, behavior: muot ? kieuCuon() : 'auto' }); };
   useLayoutEffect(() => { bam.current = true; if (tin.length) xuong(); else cuon.current?.scrollTo(0, 0); setXa(false); }, [c.cur.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => { if (tin.length && bam.current) xuong(); }, [tin, c.viet, c.status, c.cho, c.busy]);
   // khung hẹp lại (mở file bên cạnh, bàn phím hiện, ô nhập cao lên) thì vẫn đứng ở tin cuối

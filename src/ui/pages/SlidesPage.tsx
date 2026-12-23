@@ -13,6 +13,7 @@ import type { Program } from '../../engine/types';
 import { khoang, useLich } from '../lich';
 import { luuTaiLieu } from '../../kho/db';
 import { Icon } from '../Icons';
+import { kieuCuon } from '../lop';
 import { thamSo } from '../router';
 import { load, save } from '../storage';
 import { useSession } from '../session';
@@ -201,7 +202,7 @@ export default function SlidesPage() {
     const d = deXuatDan({ loaiTiet: loai, tenDeTai: deTai.trim(), chuDe: chuDe.trim(), buoc1: b1, buoc2: b2, buoc3: b3 });
     d.slides = d.slides.map(s => ({ ...s, id: `s${++seq.current}` }));
     setDeck(d); setSua(false); setVuaBo(null); setCu(null);
-    window.setTimeout(() => khungDan.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })); // dàn nằm dưới biểu mẫu, ngoài màn hình
+    window.setTimeout(() => khungDan.current?.scrollIntoView({ block: 'start', behavior: kieuCuon() })); // dàn nằm dưới biểu mẫu, ngoài màn hình
   };
 
   const edit = (i: number, f: (s: SlideSpec) => SlideSpec) => { setSua(true); setOut(null); setDeck(d => d && { ...d, slides: d.slides.map((s, k) => (k === i ? f(s) : s)) }); };

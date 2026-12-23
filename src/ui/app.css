@@ -172,7 +172,7 @@ input[type=checkbox], input[type=radio] { width: 20px; height: 20px; flex: none;
 .tuan-nut { display: flex; align-items: center; }
 .tuan-cho { min-height: 60vh; padding: 24px; }
 @container tl (max-width: 719.9px) {
-  .tuan-dau { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; } .tuan-dau > div:first-child { display: contents; } .tuan-dau p { grid-column: 1 / -1; grid-row: 2; font-size: 15px; line-height: 1.45; } .tuan-nut { grid-column: 2; grid-row: 1; align-self: start; }
+  .tuan-dau { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; } .tuan-dau > div:first-child { display: contents; } .tuan-dau p { grid-column: 1 / -1; grid-row: 2; font-size: 15px; line-height: 1.45; } .tuan-dau .tuan-nut { display: contents; } .tuan-nut .hai { grid-column: 2; grid-row: 1; align-self: start; margin-right: -8px; } .tuan-nut .btn { grid-column: 1 / -1; grid-row: 3; justify-self: start; margin-top: 8px; }
   .giay:not(.chon):not(.nghi) .giay-in { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-block: 6px; }
   .giay:not(.chon) .giay-ngay { flex: none; flex-wrap: nowrap; } .giay:not(.chon) .giay-ten { flex: 1; min-width: 0; -webkit-line-clamp: 1; font-size: 15px; }
   .giay.chon .giay-ten { -webkit-line-clamp: none; font-size: 17px; } .giay.chon .giay-loai { display: block; margin-bottom: 1px; }
@@ -225,7 +225,7 @@ input[type=checkbox], input[type=radio] { width: 20px; height: 20px; flex: none;
 .khung-xem > footer { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
 .bx { flex: 1; min-height: 0; display: flex; flex-direction: column; } .bx-cuon { flex: 1; min-height: 0; overflow: auto; } .bx > .note { padding: 8px 14px; }
 .bx table { border-collapse: collapse; font-size: 13.5px; background: #fff; } .bx td { border: 1px solid #cfccda; padding: 3px 7px; min-width: 44px; overflow-wrap: normal; vertical-align: middle; white-space: pre-line; max-width: 340px; } .bx .b { font-weight: 700; } .bx .g { text-align: center; } .bx .w { min-width: 200px; }
-.bx-noi { position: sticky; left: 10px; right: 10px; display: inline-block; max-width: calc(100vw - 24px); } /* tiêu đề gộp cả bảng: kéo ngang tới đâu vẫn đọc được */
+.bx td:has(.bx-noi) { text-align: left; } .bx-noi { position: sticky; left: 10px; display: inline-block; max-width: calc(100vw - 24px); } /* tiêu đề gộp cả bảng: kéo ngang tới đâu vẫn đọc được */
 .nhieu-dong { white-space: pre-line; }
 /* mục mở ra được thì phải có dấu cho biết */
 .cd summary, .slide-item summary { position: relative; padding-right: 30px; list-style: none; } .cd summary::-webkit-details-marker, .slide-item summary::-webkit-details-marker { display: none; }

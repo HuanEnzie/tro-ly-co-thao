@@ -9,7 +9,16 @@ const chong: Lop[] = [];
 const sau = () => (history.state as { lop?: number } | null)?.lop ?? 0;
 const day = () => history.pushState({ ...(history.state as object | null), lop: chong.length }, '');
 
+/** nút cô vừa bấm: nhớ riêng, vì lúc lớp mở ra phần nền đã bị khoá và mất con trỏ rồi */
+let cuoi: HTMLElement | null = null;
+export const nutVuaBam = () => cuoi;
+export const traConTro = (e: HTMLElement | null) => {
+  // con trỏ đã sang chỗ khác (vd ô nhập tin) thì để yên
+  if (e?.isConnected) requestAnimationFrame(() => { const a = document.activeElement; if (!a || a === document.body || a.closest('.ben, .khung-xem, .ce-sheet')) e.focus({ preventScroll: true }); });
+};
+
 if (typeof window !== 'undefined') {
+  document.addEventListener('focusin', e => { cuoi = e.target as HTMLElement; });
   // tải lại trang lúc đang mở một lớp: lớp đó không còn nữa
   if (sau()) history.replaceState({ ...(history.state as object), lop: 0 }, '');
   window.addEventListener('popstate', () => {
@@ -28,7 +37,7 @@ export function useLop(mo: boolean, dong: () => boolean | void) {
   f.current = dong;
   useEffect(() => {
     if (!mo) return;
-    const truoc = document.activeElement as HTMLElement | null;
+    const truoc = nutVuaBam();
     const l: Lop = { dong: () => f.current() };
     chong.push(l);
     const muc = chong.length;
@@ -37,7 +46,7 @@ export function useLop(mo: boolean, dong: () => boolean | void) {
       const i = chong.indexOf(l);
       if (i >= 0) chong.splice(i, 1);
       if (sau() === muc) history.back();
-      if (truoc?.isConnected) requestAnimationFrame(() => { if (document.activeElement === document.body || !document.activeElement) truoc.focus({ preventScroll: true }); });
+      traConTro(truoc);
     };
   }, [mo]);
 }
@@ -46,3 +55,6 @@ export function useLop(mo: boolean, dong: () => boolean | void) {
 export async function luiXong() {
   for (let i = 0; i < 40 && sau() > chong.length; i++) await new Promise(r => setTimeout(r, 15));
 }
+
+/** cuộn mượt, trừ khi máy của cô đặt giảm chuyển động */
+export const kieuCuon = (): ScrollBehavior => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth');
