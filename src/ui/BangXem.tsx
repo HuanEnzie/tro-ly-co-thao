@@ -60,7 +60,7 @@ export default function BangXem({ data }: { data: ArrayBuffer }) {
     <div className="bx">
       {to.length > 1 && <div className="bx-to" role="tablist" aria-label="Các trang tính">{to.map((x, k) => <button key={k} role="tab" aria-selected={k === i} className={`seg ${k === i ? 'on' : ''}`} onClick={() => setI(k)}>{x.ten}</button>)}</div>}
       <div className="bx-cuon" tabIndex={0}>
-        <table><tbody>{t.hang.map((r, k) => <tr key={k}>{r.map((o, j) => <td key={j} colSpan={o.span} rowSpan={o.row} className={`${o.dam ? 'b' : ''} ${o.giua ? 'g' : ''} ${o.chu.length > 40 ? 'w' : ''}`} style={o.nen && o.nen !== '#000000' ? { background: o.nen } : undefined}>{o.chu}</td>)}</tr>)}</tbody></table>
+        <table><tbody>{t.hang.map((r, k) => <tr key={k}>{r.map((o, j) => <td key={j} colSpan={o.span} rowSpan={o.row} className={`${o.dam ? 'b' : ''} ${o.giua ? 'g' : ''} ${o.chu.length > 40 ? 'w' : ''}`} style={o.nen && o.nen !== '#000000' ? { background: o.nen } : undefined}>{o.span > 5 ? <span className="bx-noi">{o.chu}</span> : o.chu}</td>)}</tr>)}</tbody></table>
       </div>
       {t.cat && <p className="note">Bảng dài, ở đây chỉ hiện phần đầu. Tải về để xem đủ.</p>}
     </div>

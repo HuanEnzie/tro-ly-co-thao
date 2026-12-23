@@ -15,7 +15,7 @@ export interface Item {
   ai?: { issues: Issue[]; dropped: number; model: string };
   aiBusy?: boolean;
   aiError?: string;
-  fixed?: { url: string; name: string; changes: Change[]; align?: ChainResult['align']; fill?: ChainResult['fill'] };
+  fixed?: { url: string; name: string; changes: Change[]; align?: ChainResult['align']; fill?: ChainResult['fill']; idKho?: string };
 }
 
 export interface Quota { ready: boolean; used: number; limit: number; passcode: boolean }

@@ -31,8 +31,12 @@
 .ce-check { display: flex; align-items: center; gap: 6px; font-size: 14px; min-height: 40px; }
 .ce-btn { min-height: 40px; padding: 0 16px; border: 0; border-radius: 8px; background: #3b2a78; color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .ce-btn:disabled { opacity: .45; cursor: default; }
-.ce-ghost { background: #fff; color: #655f7c; border: 1px solid #dfdcec; }
-.ce-msg { margin: 0; font-size: 14px; color: #067647; }
+.ce-ghost { background: #fff; color: #3b2a78; border: 1.5px solid #8f88ab; }
+.ce-msg { margin: 0; font-size: 14px; color: #067647; display: flex; align-items: center; gap: 4px 12px; }
+.ce-msg.ce-hong { color: #b3261e; }
+.ce-msg button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: #3b2a78; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.ce-msg button:hover { background: #eceaf6; }
+.ce-sheet:focus { outline: none; }
 .ce-main { position: relative; flex: 1; min-height: 0; display: flex; gap: 12px; }
 .ce-main > .dp-root { flex: 1; }
 
@@ -50,7 +54,7 @@
 .ce-item { display: grid; grid-template-columns: 22px 1fr auto; gap: 6px; align-items: start; padding: 2px; border-radius: 8px; }
 .ce-item.ce-chg { background: rgba(247, 144, 9, .12); }
 .ce-item.ce-new { background: rgba(18, 183, 106, .12); }
-.ce-no { font-size: 11px; color: #8f88ab; padding-top: 10px; text-align: right; }
+.ce-no { font-size: 13px; color: #655f7c; padding-top: 10px; text-align: right; }
 .ce-item textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 15px; line-height: 1.4; padding: 6px 8px; border: 1px solid #dfdcec; border-radius: 8px; resize: vertical; min-height: 36px; field-sizing: content; }
 .ce-ops { display: flex; flex-direction: column; }
 .ce-ops button { min-width: 36px; min-height: 36px; border: 0; background: transparent; cursor: pointer; border-radius: 6px; font-size: 15px; }
@@ -71,7 +75,8 @@
   .ce-item textarea { font-size: 16px; } /* tránh iOS tự phóng to khi bấm vào ô nhập */
 }
 .dp-host { border-radius: 0; border-width: 1px 0 0; }
-.ce-root { gap: 0; } .ce-root > .ce-msg { padding: 6px 14px; }
+.ce-root { gap: 0; } .ce-root > .ce-msg, .ce-sheet > .ce-msg { padding: 0 14px; min-height: 44px; flex: none; border-top: 1px solid #dfdcec; }
+.dp-body td.dp-editable:focus-visible { outline: 3px solid #3b2a78; outline-offset: -3px; }
 .dp-tools button { min-width: 40px; min-height: 40px; }
 .ce-ops { flex-direction: row; } .ce-ops button { min-width: 40px; min-height: 40px; display: grid; place-items: center; color: #655f7c; }
 .ce-x { display: grid; place-items: center; min-width: 44px; min-height: 44px; }
@@ -81,3 +86,4 @@
 .xem-than > .ce-root { flex: 1; min-height: 0; height: auto; } .dp-root { min-height: 0; }
 .dp-tools { top: auto; bottom: 14px; right: 14px; background: #fff; }
 .dp-body table { table-layout: fixed !important; } /* bề ngang cột theo đúng lưới của Word */
+@media (pointer: coarse) { .ce-btn, .ce-add, .dp-tools button, .ce-ops button, .ce-item textarea { min-width: 44px; min-height: 44px; } .ce-item textarea { padding-block: 9px; } }

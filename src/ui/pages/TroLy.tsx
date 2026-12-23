@@ -4,6 +4,7 @@ import { ChatContent, layTaiLieu, onKhoChange, taiVeId } from '../../kho/db';
 import { dongMoi, useChat, type Kem } from '../chat';
 import FileIcon, { kieuTuTen } from '../FileIcon';
 import { Icon } from '../Icons';
+import { kieuCuon } from '../lop';
 import Md from '../Md';
 import { href, moFile, ROUTES, useMedia, useXem, type RouteId } from '../router';
 import { useSession } from '../session';
@@ -119,22 +120,35 @@ function Nhap({ dau }: { dau: boolean }) {
   const { passcode, setPasscode } = useSession();
   const ta = useRef<HTMLTextAreaElement>(null), inp = useRef<HTMLInputElement>(null);
   const [ma, setMa] = useState('');
+  const vuaDung = useRef(0); // bấm đúp Dừng: lần hai rơi vào nút Gửi, không được gửi luôn
+  const [tiep, setTiep] = useState(false);
+  // nhập mã xong thì làm luôn việc đang chờ mã
+  useEffect(() => {
+    if (!tiep || !passcode) return;
+    setTiep(false);
+    if (c.cur.contents[c.cur.contents.length - 1]?.role === 'user') c.lamTiep(); else c.gui();
+  }, [tiep, passcode, c]);
   const chuot = useMedia('(pointer: fine)');
   useLayoutEffect(() => { const t = ta.current; if (t) { t.style.height = 'auto'; t.style.height = `${Math.min(t.scrollHeight, 200)}px`; } }, [c.nhap]);
-  useEffect(() => { if (c.focus) ta.current?.focus(); }, [c.focus]);
+  useEffect(() => {
+    if (!c.focus) return;
+    ta.current?.focus();
+    const h = window.setTimeout(() => ta.current?.focus(), 200); // điện thoại: khung file che ở trên vừa đóng xong mới nhận được con trỏ
+    return () => window.clearTimeout(h);
+  }, [c.focus]);
   const canMa = c.canMa || (!!c.st?.passcode && !passcode);
   const co = !!c.nhap.trim() || c.kem.length > 0;
   return (
     <div className="nhap-khung">
       {c.err && <div className="bao" role="alert"><span>{c.err}</span>{!c.busy && c.cur.contents[c.cur.contents.length - 1]?.role === 'user' && !canMa && <button className="btn nho" onClick={c.lamTiep}><Icon id="lai" size={16} />Thử lại</button>}<button className="nut-o" onClick={() => c.setErr('')} aria-label="Đóng thông báo"><Icon id="dong" size={18} /></button></div>}
       {canMa && (
-        <form className="ma" onSubmit={e => { e.preventDefault(); if (!ma.trim()) return; setPasscode(ma.trim()); setMa(''); c.setCanMa(false); c.setErr(''); }}>
+        <form className="ma" onSubmit={e => { e.preventDefault(); if (!ma.trim()) return; setPasscode(ma.trim()); setMa(''); c.setCanMa(false); c.setErr(''); ta.current?.focus(); setTiep(true); }}>
           <label htmlFor="ma-tc">Mã truy cập (nhập một lần, máy này nhớ)</label>
           <input id="ma-tc" type="password" value={ma} onChange={e => setMa(e.target.value)} autoComplete="current-password" />
           <button className="btn primary" disabled={!ma.trim()}>Lưu mã</button>
         </form>
       )}
-      <form className="nhap" onSubmit={e => { e.preventDefault(); c.gui(); }}>
+      <form className="nhap" onSubmit={e => { e.preventDefault(); if (Date.now() - vuaDung.current > 600) c.gui(); }}>
         {(c.trich || c.kem.length > 0) && (
           <div className="nhap-kem">
             {c.trich && <blockquote><span>{c.trich.chu}</span><button type="button" className="nut-o" onClick={() => c.setTrich(null)} aria-label="Bỏ đoạn chọn"><Icon id="dong" size={18} /></button></blockquote>}
@@ -149,8 +163,8 @@ function Nhap({ dau }: { dau: boolean }) {
             onPaste={e => { const f = [...e.clipboardData.files]; if (f.length) { e.preventDefault(); void c.dinhKem(f); } }}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && chuot) { e.preventDefault(); c.gui(); } }} />
           {c.busy && !co
-            ? <button type="button" className="nut-gui dung" onClick={c.dung} aria-label="Dừng"><Icon id="dung" /></button>
-            : <button className="nut-gui" disabled={!co} aria-label="Gửi"><Icon id="gui" /></button>}
+            ? <button key="dung" type="button" className="nut-gui dung" onClick={() => { vuaDung.current = Date.now(); c.dung(); }} aria-label="Dừng"><Icon id="dung" /></button>
+            : <button key="gui" className="nut-gui" disabled={!co} aria-label="Gửi"><Icon id="gui" /></button>}
         </div>
         <input ref={inp} type="file" accept=".docx,.xlsx,.pdf,.doc,.xls" multiple hidden onChange={e => { void c.dinhKem(e.target.files); e.target.value = ''; }} />
       </form>
@@ -169,9 +183,19 @@ export default function TroLy() {
   const bam = useRef(true); // đang ở cuối thì cuộn theo; cô kéo lên đọc thì để yên
   const [xa, setXa] = useState(false);
   const [over, setOver] = useState(false);
-  const xuong = (muot = false) => { const e = cuon.current; e?.scrollTo({ top: e.scrollHeight, behavior: muot ? 'smooth' : 'auto' }); };
+  const xuong = (muot = false) => { const e = cuon.current; e?.scrollTo({ top: e.scrollHeight, behavior: muot ? kieuCuon() : 'auto' }); };
   useLayoutEffect(() => { bam.current = true; if (tin.length) xuong(); else cuon.current?.scrollTo(0, 0); setXa(false); }, [c.cur.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => { if (tin.length && bam.current) xuong(); }, [tin, c.viet, c.status, c.cho, c.busy]);
+  // khung hẹp lại (mở file bên cạnh, bàn phím hiện, ô nhập cao lên) thì vẫn đứng ở tin cuối
+  const coTin = useRef(false);
+  coTin.current = tin.length > 0;
+  useEffect(() => {
+    const e = cuon.current;
+    if (!e) return;
+    const ro = new ResizeObserver(() => { if (coTin.current && bam.current) e.scrollTop = e.scrollHeight; });
+    ro.observe(e);
+    return () => ro.disconnect();
+  }, []);
   const onScroll = () => { const e = cuon.current!; const cach = e.scrollHeight - e.scrollTop - e.clientHeight; bam.current = cach < 80; setXa(cach > 400 && tin.length > 0); };
   const dau = !tin.length && !c.busy;
   const doDang = !c.busy && !c.err && tin.length > 0 && c.cur.contents[c.cur.contents.length - 1]?.role === 'user';

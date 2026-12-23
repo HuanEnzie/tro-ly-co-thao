@@ -137,6 +137,7 @@ function CuoiCd({ data, tre, setTre, setErr }: { data: KhgdData; tre: string[]; 
     try {
       const { readDanhSach } = await import('../../danhgia/tre');
       const ds = await readDanhSach(await readBuf(f));
+      if (tre.length && ds.join('\n') !== tre.join('\n') && !window.confirm(`Thay danh sách ${tre.length} cháu đang có bằng ${ds.length} cháu trong “${f.name}”?`)) return;
       apDung(ds.join('\n'));
     } catch (e) { setErr((e as Error).message); }
   }
@@ -185,6 +186,7 @@ function CuoiCd({ data, tre, setTre, setErr }: { data: KhgdData; tre: string[]; 
         <p className="note">Ô đánh giá để trống, cô ghi x (đạt) hoặc 0 (chưa đạt). Có sẵn công thức Đạt, Chưa đạt, Tổng số, Tỉ lệ %.</p>
         <button className="btn primary" onClick={tai} disabled={busy || !tre.length}>{busy ? 'Đang tạo…' : 'Tải bảng đánh giá'}</button>
       </div>
+      {!tre.length && <p className="note">Cô điền danh sách trẻ ở trên trước thì mới tải được bảng.</p>}
       {done && <DaTai d={done} />}
     </section>
   );
@@ -225,7 +227,7 @@ function BoSung({ tre, cfg, setCfg, setErr }: { tre: string[]; cfg: Cfg; setCfg:
   return (
     <section className="khoi" aria-labelledby="dg2">
       <h2 id="dg2">Bảng bổ sung cho trẻ chưa đạt</h2>
-      <Drop title={kq ? 'Chọn bảng khác' : 'Chọn bảng cuối chủ đề đã đánh x / 0'} hint={kq ? `Đang dùng: ${ten}.` : 'Em tìm các cháu có ô 0. Kéo file vào đây hoặc'} busy={busy === 'doc'} onFile={doc} />
+      <Drop title={kq ? 'Chọn bảng khác' : 'Chọn bảng cuối chủ đề đã đánh x / 0'} hint={kq ? `Đang dùng ${ten}. Kéo bảng khác vào đây hoặc` : 'Em tìm các cháu có ô 0. Kéo file vào đây hoặc'} busy={busy === 'doc'} onFile={doc} />
       {kq && cd && (
         <>
           <p><b>Chủ đề {kq.soCd}: {kq.tenCd}</b>, {kq.tre.length} cháu, {kq.nd.length} ND</p>

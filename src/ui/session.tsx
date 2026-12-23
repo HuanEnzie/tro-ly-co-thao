@@ -4,7 +4,7 @@ import { userMessage } from '../ai/prompt';
 import { checkMany, countLevels, dedupe, readProgram, sortIssues } from '../engine/checker';
 import { soatFile } from '../agent/soat-tuan';
 import { alignIssues, ChainOptions, runFixChain } from './fixchain';
-import { capNhatNhap, luuNeuMoi, luuTaiLieu } from '../kho/db';
+import { capNhatNhap, dsTaiLieu, luuNeuMoi, luuTaiLieu } from '../kho/db';
 import { Program } from '../engine/types';
 import bundled from '../data/chuong-trinh.json';
 import { Item, Quota } from './types';
@@ -20,15 +20,20 @@ export interface Session {
   quota: Quota | null;
   passcode: string;
   setPasscode: (v: string) => void;
-  /** file đang xem ở trang Soát & sửa */
+  /** việc nạp file vừa rồi bị trục trặc gì (file hỏng, sai kiểu…) */
+  loi: string;
+  setLoi: (s: string) => void;
   /** tuần đang chọn (số tuần theo chương trình); dùng chung cho mọi trang */
   week: number | null;
   setWeek: (w: number) => void;
+  /** file đang xem ở trang Soát giáo án */
   activeId: string | null;
   setActiveId: (id: string | null) => void;
   addFiles: (files: FileList | File[]) => Promise<void>;
   removeItem: (id: string) => void;
   loadProgram: (f: File) => Promise<void>;
+  /** bỏ chương trình cô nạp, dùng lại bản cài sẵn; null = đang dùng bản cài sẵn */
+  veChuongTrinhGoc: (() => Promise<void>) | null;
   runAi: (it: Item) => Promise<void>;
   /** tạo file (đã sửa).docx theo các mục chọn và tải về; không ghi đè file gốc */
   makeFixed: (it: Item, opt?: ChainOptions) => Promise<void>;
@@ -79,10 +84,16 @@ function relink(list: Item[]): Item[] {
   return list.map((i, k) => ({ ...i, report: linked[k] }));
 }
 
+const MOI = (e: unknown) => (/^(Failed to fetch|NetworkError|Load failed)/i.test((e as Error).message) ? 'Không kết nối được máy chủ. Cô kiểm tra mạng rồi thử lại.' : (e as Error).message);
+
 export function SessionProvider({ children, onFilesAdded }: { children: ReactNode; onFilesAdded?: () => void }) {
   const [program, setProgram] = useState<Program>(() => load<Program>(PROGRAM_KEY) ?? (bundled as Program));
   const [items, setItems] = useState<Item[]>([]);
+  const [rieng, setRieng] = useState(() => !!load<Program>(PROGRAM_KEY));
   const [busy, setBusy] = useState(false);
+  const [loi, setLoi] = useState('');
+  const coSan = useRef(items);
+  coSan.current = items;
   const [quota, setQuota] = useState<Quota | null>(null);
   const [passcode, setPass] = useState(() => load<string>(PASS_KEY) ?? '');
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -94,24 +105,37 @@ export function SessionProvider({ children, onFilesAdded }: { children: ReactNod
   useEffect(() => { fetch(API_URL).then(r => r.json()).then(setQuota).catch(() => setQuota(null)); }, []);
 
   const addNamed = useCallback(async (list: { name: string; data: ArrayBuffer }[]) => {
+    if (!list.length) return;
     setBusy(true);
+    const hong: string[] = [];
     try {
       const fresh: Item[] = [];
+      let cu = ''; // file đã mở sẵn (bấm hai lần, chọn lại đúng file đó): sang file đó, không mở thêm
       for (const f of list) {
-        const report = await checkItem(f.name, f.data, program);
         const hash = await sha(f.data);
+        const co = [...coSan.current, ...fresh].find(x => x.hash === hash && x.name === f.name);
+        if (co) { cu ||= co.id; continue; }
+        const report = await checkItem(f.name, f.data, program).catch(() => null);
+        if (!report) { hong.push(f.name); continue; }
         const cached = load<Item['ai']>(AI_CACHE + hash);
         fresh.push({ id: `${hash}-${Date.now()}-${Math.random()}`, name: f.name, data: f.data, hash, report, ai: cached ?? undefined });
         luuNeuMoi(f.name, f.data, 'tai-len').catch(() => undefined); // giữ một bản trong kho tài liệu
       }
-      if (fresh.length) { setItems(prev => relink([...prev, ...fresh])); setActiveId(fresh[0].id); onFilesAdded?.(); }
+      if (fresh.length) setItems(prev => relink([...prev, ...fresh]));
+      if (fresh.length || cu) { setActiveId(fresh[0]?.id ?? cu); onFilesAdded?.(); }
+      if (hong.length) setLoi(`Em không mở được ${hong.map(x => `“${x}”`).join(', ')}. File có thể bị hỏng hoặc có đặt mật khẩu. Cô mở bằng Word, lưu lại rồi thử lần nữa nhé.`);
     } finally { setBusy(false); }
   }, [program, onFilesAdded]);
 
   const addFiles = useCallback(async (files: FileList | File[]) => {
+    setLoi('');
     const list: { name: string; data: ArrayBuffer }[] = [];
+    const la = [...files].filter(f => !/\.docx$/i.test(f.name)); // `files` bị xoá ngay sau khi ô chọn file đặt lại
     for (const f of [...files].filter(f => /\.docx$/i.test(f.name))) list.push({ name: f.name, data: await f.arrayBuffer() });
     await addNamed(list);
+    if (la.length) setLoi(la.some(f => /\.doc$/i.test(f.name))
+      ? `“${la[0].name}” là file Word đời cũ. Cô mở bằng Word, chọn Lưu thành (Save As) kiểu .docx rồi đưa lại nhé.`
+      : `Em chỉ soát được file Word (.docx). “${la[0].name}” em chưa nhận được.`);
   }, [addNamed]);
 
   const addBuffer = useCallback(async (name: string, data: ArrayBuffer | Uint8Array) => {
@@ -126,15 +150,25 @@ export function SessionProvider({ children, onFilesAdded }: { children: ReactNod
     setItems(prev => relink(prev.map(x => (x.id === it.id ? { ...x, tay: kho.id, name: kho.ten, data, hash, report, ai: undefined, fixed: undefined } : x))));
   }, [program]);
 
-  const loadProgram = useCallback(async (f: File) => {
-    const p = await readProgram(await f.arrayBuffer());
-    if (!p || !p.weeks.length) { alert('Không đọc được bảng chương trình trong file này.'); return; }
-    save(PROGRAM_KEY, p);
+  const doiChuongTrinh = useCallback(async (p: Program) => {
     setProgram(p);
     // soát lại các file đang mở theo chương trình mới
-    const again = await Promise.all(items.map(async i => ({ ...i, report: await checkItem(i.name, i.data, p) })));
+    const again = await Promise.all(coSan.current.map(async i => ({ ...i, report: await checkItem(i.name, i.data, p) })));
     setItems(relink(again));
-  }, [items]);
+  }, []);
+  const loadProgram = useCallback(async (f: File) => {
+    setLoi('');
+    const p = await f.arrayBuffer().then(readProgram).catch(() => null);
+    if (!p || !p.weeks.length) { setLoi(`Em không thấy bảng chương trình trong “${f.name}”. Chương trình đang dùng vẫn giữ nguyên.`); return; }
+    save(PROGRAM_KEY, p);
+    setRieng(true);
+    await doiChuongTrinh(p);
+  }, [doiChuongTrinh]);
+  const veGoc = useCallback(async () => {
+    localStorage.removeItem(PROGRAM_KEY);
+    setRieng(false); setLoi('');
+    await doiChuongTrinh(bundled as Program);
+  }, [doiChuongTrinh]);
 
   const runAi = useCallback(async (it: Item) => {
     setItems(prev => prev.map(x => (x.id === it.id ? { ...x, aiBusy: true, aiError: undefined } : x)));
@@ -144,15 +178,15 @@ export function SessionProvider({ children, onFilesAdded }: { children: ReactNod
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ user: userMessage(it.report.parsed, rule), passcode }),
       });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error ?? `Lỗi ${res.status}`);
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error ?? `Máy chủ đang bận (lỗi ${res.status}). Cô thử lại sau ít phút nhé.`);
       const g = guardAi(parseAiJson(body.text), it.report.parsed, rule);
       const ai = { issues: g.issues, dropped: g.dropped.length, model: body.model };
       save(AI_CACHE + it.hash, ai);
       setQuota(q => (q ? { ...q, used: body.used, limit: body.limit } : q));
       setItems(prev => prev.map(x => (x.id === it.id ? { ...x, ai, aiBusy: false } : x)));
     } catch (e) {
-      setItems(prev => prev.map(x => (x.id === it.id ? { ...x, aiBusy: false, aiError: (e as Error).message } : x)));
+      setItems(prev => prev.map(x => (x.id === it.id ? { ...x, aiBusy: false, aiError: MOI(e) } : x)));
     }
   }, [passcode]);
 
@@ -160,19 +194,20 @@ export function SessionProvider({ children, onFilesAdded }: { children: ReactNod
     const { data, changes, align, fill } = await runFixChain(it.data, { hdSpace: it.report.parsed.kind === 'kh-ngay', ...opt });
     const url = URL.createObjectURL(new Blob([data as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
     const name = it.name.replace(/\.docx$/i, ' (đã sửa).docx');
-    setItems(prev => prev.map(x => (x.id === it.id ? { ...x, fixed: { url, name, changes, align, fill } } : x)));
-    luuNeuMoi(name, data as Uint8Array, 'soat').catch(() => undefined);
     const a = document.createElement('a');
-    a.href = url; a.download = name; a.click();
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    const kho = await luuNeuMoi(name, data as Uint8Array, 'soat').catch(() => null);
+    const idKho = kho?.id ?? (await dsTaiLieu().catch(() => [])).find(t => t.ten === name && t.kichThuoc === data.byteLength)?.id;
+    setItems(prev => prev.map(x => (x.id === it.id ? { ...x, fixed: { url, name, changes, align, fill, idKho } } : x)));
   }, []);
 
   const removeItem = useCallback((id: string) => setItems(prev => relink(prev.filter(x => x.id !== id))), []);
   const setPasscode = useCallback((v: string) => { setPass(v); save(PASS_KEY, v); }, []);
 
   const value = useMemo<Session>(() => ({
-    program, items, busy, quota, passcode, setPasscode, week, setWeek, activeId, setActiveId, addFiles, removeItem, loadProgram, runAi, makeFixed, addBuffer, luuTay,
+    program, veChuongTrinhGoc: rieng ? veGoc : null, items, busy, loi, setLoi, quota, passcode, setPasscode, week, setWeek, activeId, setActiveId, addFiles, removeItem, loadProgram, runAi, makeFixed, addBuffer, luuTay,
     pickFiles: () => fileRef.current?.click(), pickProgram: () => progRef.current?.click(),
-  }), [program, items, busy, quota, passcode, setPasscode, week, activeId, addFiles, removeItem, loadProgram, runAi, makeFixed, addBuffer, luuTay]);
+  }), [program, rieng, veGoc, items, busy, loi, quota, passcode, setPasscode, week, activeId, addFiles, removeItem, loadProgram, runAi, makeFixed, addBuffer, luuTay]);
 
   return (
     <Ctx.Provider value={value}>

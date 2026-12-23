@@ -11,7 +11,11 @@ import manifest from '../../../assets-slide/manifest.json';
 import { deTaiGon, ngayCua, THU, thuHomNay, THU_TEN as THU_DU } from '../../khgd/lich';
 import type { Program } from '../../engine/types';
 import { khoang, useLich } from '../lich';
+import { luuTaiLieu } from '../../kho/db';
+import { Icon } from '../Icons';
+import { kieuCuon } from '../lop';
 import { thamSo } from '../router';
+import { load, save } from '../storage';
 import { useSession } from '../session';
 
 type Muc = { id: string; chuDe: string; tenVi: string; trangThai: string; tep?: string };
@@ -113,10 +117,19 @@ async function imageSize(blob: Blob): Promise<{ w: number; h: number }> {
 
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').replace(/[ .]+$/, '').trim() || 'slide';
 
+/** dàn slide đang làm dở, giữ ở máy này: đổi trang, tải lại trang không mất chỗ đã sửa (nhạc thì phải chọn lại) */
+interface Nhap { tuan: number; act: string; loai: LoaiTiet; deTai: string; chuDe: string; b: [string, string, string]; deck: Deck; sua: boolean }
+const K_NHAP = 'tlct.slide';
+/** tên đề tài của dàn (bỏ tên loại tiết đứng trước), kể cả khi cô đã đổi ô Tên đề tài mà chưa dựng lại */
+const tenDan = (d: Deck) => d.title.replace(/^.*? – /, '');
+const docNhap = (): Nhap | null => { const x = load<Nhap>(K_NHAP); return x?.deck?.slides?.length ? { ...x, deck: { ...x.deck, slides: x.deck.slides.map(s => ({ ...s, music: undefined })) } } : null; };
+
 export default function SlidesPage() {
   const { program: dangNap } = useSession();
-  const { ds, nay } = useLich();
-  const [tuan, setTuan] = useState<number>(() => +thamSo('tuan') || 0);
+  const { ds, nay, loi: loiLich } = useLich();
+  const [cu, setCu] = useState<Nhap | null>(docNhap);
+  const [n0] = useState(() => (+thamSo('tuan') ? null : cu)); // vào thẳng trang: mở lại dàn đang làm; tới từ một ngày: chỉ nhắc
+  const [tuan, setTuan] = useState<number>(() => +thamSo('tuan') || n0?.tuan || 0);
   const thuDau = useRef(+thamSo('thu') || 0);
   useEffect(() => { if (!tuan && nay) { thuDau.current = thuHomNay(nay) ?? 2; setTuan(nay.tuan); } }, [nay, tuan]);
   const t = ds.find(x => x.tuan === tuan);
@@ -128,19 +141,29 @@ export default function SlidesPage() {
     import('../../agent/engines/soan-chu-de').then(m => m.chuongTrinhChoTuan(tuan, dangNap)).then(r => { if (!huy) setProgram(r.p); }).catch(() => undefined);
     return () => { huy = true; };
   }, [tuan, dangNap]);
-  const [act, setAct] = useState('');
-  const [loai, setLoai] = useState<LoaiTiet>('KPKH');
-  const [deTai, setDeTai] = useState('');
-  const [chuDe, setChuDe] = useState('');
-  useEffect(() => { if (t) setChuDe(t.tenCd); }, [t]);
-  const [b1, setB1] = useState(''); const [b2, setB2] = useState(''); const [b3, setB3] = useState('');
-  const [deck, setDeck] = useState<Deck | null>(null);
+  const [act, setAct] = useState(n0?.act ?? '');
+  const [loai, setLoai] = useState<LoaiTiet>(n0?.loai ?? 'KPKH');
+  const [deTai, setDeTai] = useState(n0?.deTai ?? '');
+  const [chuDe, setChuDe] = useState(n0?.chuDe ?? '');
+  const giuChuDe = useRef(!!n0);
+  useEffect(() => { if (!t) return; if (giuChuDe.current) giuChuDe.current = false; else setChuDe(t.tenCd); }, [t]);
+  const [b1, setB1] = useState(n0?.b[0] ?? ''); const [b2, setB2] = useState(n0?.b[1] ?? ''); const [b3, setB3] = useState(n0?.b[2] ?? '');
+  const [deck, setDeck] = useState<Deck | null>(n0?.deck ?? null);
+  const [sua, setSua] = useState(n0?.sua ?? false); // cô đã sửa tay trong dàn này
+  const [vuaBo, setVuaBo] = useState<{ s: SlideSpec; i: number } | null>(null);
+  const khungDan = useRef<HTMLElement>(null);
+  useEffect(() => { if (deck) save(K_NHAP, { tuan, act, loai, deTai, chuDe, b: [b1, b2, b3], deck, sua } satisfies Nhap); }, [tuan, act, loai, deTai, chuDe, b1, b2, b3, deck, sua]);
+  const moLai = () => {
+    if (!cu) return;
+    giuChuDe.current = cu.tuan !== tuan;
+    setTuan(cu.tuan); setAct(cu.act); setLoai(cu.loai); setDeTai(cu.deTai); setChuDe(cu.chuDe); setB1(cu.b[0]); setB2(cu.b[1]); setB3(cu.b[2]); setDeck(cu.deck); setSua(cu.sua); setCu(null);
+  };
   const [lib, setLib] = useState('all');
   const [music, setMusic] = useState<{ name: string; data: ArrayBuffer; mime: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [out, setOut] = useState<{ url: string; name: string; thieuHinh: string[]; thieuNhac: string[]; soSlide: number; toi: number } | null>(null);
-  const seq = useRef(0);
+  const [out, setOut] = useState<{ url: string; name: string; thieuHinh: string[]; thieuNhac: string[]; soSlide: number; toi: number; id?: string } | null>(null);
+  const seq = useRef(Date.now());
 
   const acts = useMemo<Activity[]>(() => {
     if (!program || !t) return [];
@@ -157,7 +180,7 @@ export default function SlidesPage() {
   }, [program, tuan, t]);
 
   // chọn hoạt động → điền loại tiết và tên đề tài (cô vẫn sửa được)
-  useEffect(() => { setAct(''); setDeck(null); setOut(null); }, [tuan]);
+
   const pickAct = (key: string) => {
     setAct(key);
     const a = acts.find(x => x.key === key);
@@ -174,19 +197,22 @@ export default function SlidesPage() {
 
   const dan = () => {
     setErr(''); setOut(null);
-    if (!deTai.trim()) { setErr('Gõ tên đề tài (hoặc chọn một hoạt động của tuần).'); return; }
+    if (!deTai.trim()) { setErr('Cô chọn một tiết trong tuần hoặc gõ tên đề tài trước nhé.'); return; }
+    if (deck && sua && !window.confirm(`Dựng lại sẽ bỏ các chỗ cô đã sửa trong dàn slide “${tenDan(deck)}”. Dựng lại chứ?`)) return;
     const d = deXuatDan({ loaiTiet: loai, tenDeTai: deTai.trim(), chuDe: chuDe.trim(), buoc1: b1, buoc2: b2, buoc3: b3 });
     d.slides = d.slides.map(s => ({ ...s, id: `s${++seq.current}` }));
-    setDeck(d);
+    setDeck(d); setSua(false); setVuaBo(null); setCu(null);
+    window.setTimeout(() => khungDan.current?.scrollIntoView({ block: 'start', behavior: kieuCuon() })); // dàn nằm dưới biểu mẫu, ngoài màn hình
   };
 
-  const edit = (i: number, f: (s: SlideSpec) => SlideSpec) => setDeck(d => d && { ...d, slides: d.slides.map((s, k) => (k === i ? f(s) : s)) });
-  const move = (i: number, dir: -1 | 1) => setDeck(d => {
+  const edit = (i: number, f: (s: SlideSpec) => SlideSpec) => { setSua(true); setOut(null); setDeck(d => d && { ...d, slides: d.slides.map((s, k) => (k === i ? f(s) : s)) }); };
+  const move = (i: number, dir: -1 | 1) => { setSua(true); setOut(null); setDeck(d => {
     if (!d || i + dir < 0 || i + dir >= d.slides.length) return d;
     const a = [...d.slides]; [a[i], a[i + dir]] = [a[i + dir], a[i]];
     return { ...d, slides: a };
-  });
-  const remove = (i: number) => setDeck(d => d && { ...d, slides: d.slides.filter((_, k) => k !== i) });
+  }); };
+  const remove = (i: number) => { setSua(true); setOut(null); setVuaBo(deck ? { s: deck.slides[i], i } : null); setDeck(d => d && { ...d, slides: d.slides.filter((_, k) => k !== i) }); };
+  const traLai = () => { if (vuaBo) setDeck(d => d && { ...d, slides: [...d.slides.slice(0, vuaBo.i), vuaBo.s, ...d.slides.slice(vuaBo.i)] }); setVuaBo(null); };
 
   const useMusic = (i: number, on: boolean) => edit(i, s => ({ ...s, music: on && music ? { id: MUSIC_ID, title: music.name } : undefined }));
 
@@ -215,11 +241,12 @@ export default function SlidesPage() {
         return { data: await blob.arrayBuffer(), w, h, mime: blob.type || 'image/png' };
       };
       const r = await buildDeckWithReport(deck, resolver);
-      const name = `${safeName(deTai || deck.title)}.pptx`;
+      const name = `${safeName(tenDan(deck) || deTai)}.pptx`;
       const url = URL.createObjectURL(new Blob([r.data], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }));
       const a = document.createElement('a');
       a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
-      setOut({ url, name, thieuHinh: r.thieuHinh, thieuNhac: r.thieuNhac, soSlide: r.soSlide, toi: r.slides.reduce((n, s) => n + s.toi, 0) });
+      const kho = await luuTaiLieu(name, r.data as Uint8Array, 'soan').catch(() => null);
+      setOut({ url, name, id: kho?.id, thieuHinh: r.thieuHinh, thieuNhac: r.thieuNhac, soSlide: r.soSlide, toi: r.slides.reduce((n, s) => n + s.toi, 0) });
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   }
 
@@ -232,10 +259,13 @@ export default function SlidesPage() {
         <p>Chọn tiết, em dựng dàn slide. Cô sửa chữ, chọn hình rồi tải file PowerPoint.</p>
       </header>
 
+      {cu && !deck && <div className="bao"><span>Cô còn dàn slide “{tenDan(cu.deck)}” đang làm dở.</span><button className="btn nho" onClick={moLai}>Mở lại</button><button className="nut-o" onClick={() => setCu(null)} aria-label="Bỏ qua"><Icon id="dong" size={18} /></button></div>}
+      {loiLich && <p className="err" role="alert">{loiLich}</p>}
+
       <section className="khoi">
         <h2>Tiết dạy</h2>
         <label className="field"><span>Tuần</span>
-          <select value={tuan} onChange={e => setTuan(+e.target.value)}>{ds.map(w => <option key={w.tuan} value={w.tuan}>Tuần {w.tuan}: {w.nhanh} ({khoang(w)})</option>)}</select>
+          <select value={tuan} onChange={e => { setTuan(+e.target.value); setAct(''); }}>{ds.map(w => <option key={w.tuan} value={w.tuan}>Tuần {w.tuan}: {w.nhanh} ({khoang(w)})</option>)}</select>
         </label>
         <label className="field">
           <span>Tiết trong tuần</span>
@@ -264,8 +294,9 @@ export default function SlidesPage() {
 
       {deck && (
         <>
-          <section className="khoi">
-            <h2>Dàn slide, {deck.slides.length} trang</h2>
+          <section className="khoi" ref={khungDan}>
+            <div><h2>Dàn slide “{tenDan(deck)}”, {deck.slides.length} trang</h2>
+            <p className="note">Bấm vào từng trang để sửa chữ, chọn hình. Chỗ cô sửa được giữ lại trên máy này.</p></div>
             <label className="field">
               <span>Lọc thư viện hình theo chủ đề ({MUCS.length} hình đã vẽ)</span>
               <select value={lib} onChange={e => setLib(e.target.value)}>
@@ -329,6 +360,7 @@ export default function SlidesPage() {
                 );
               })}
             </ol>
+            {vuaBo && <div className="bao" role="status"><span>Đã bỏ trang {vuaBo.i + 1}: {TEMPLATE_VI[vuaBo.s.template] ?? vuaBo.s.template}.</span><button className="btn nho" onClick={traLai}><Icon id="lai" size={16} />Hoàn tác</button></div>}
             {chuaChon > 0 && <p className="note">Còn {chuaChon} ô hình chưa chọn: slide sẽ vẽ khung giữ chỗ “[chưa chọn hình]”, cô chèn hình sau trong PowerPoint.</p>}
           </section>
 
@@ -340,7 +372,7 @@ export default function SlidesPage() {
             {err && <p className="err" role="alert">{err}</p>}
             {out && (
               <>
-                <p className="tot">Đã tạo <a href={out.url} download={out.name}>{out.name}</a>: {out.soSlide} slide, {out.toi} lần bấm “tới”.</p>
+                <p className="tot" role="status">Đã tải <a href={out.url} download={out.name}>{out.name}</a>: {out.soSlide} slide, {out.toi} lần bấm “tới”.{out.id ? ' Có cất một bản trong Tài liệu.' : ''}</p>
                 {out.thieuHinh.length > 0 && <p className="note">Không lấy được hình: {out.thieuHinh.join(', ')} (đã vẽ khung giữ chỗ).</p>}
                 {out.thieuNhac.length > 0 && <p className="note">Không lấy được nhạc: {out.thieuNhac.join(', ')} (slide đó không có nhạc).</p>}
                 {!out.thieuHinh.length && !out.thieuNhac.length && <p className="note">Đủ hình và nhạc đã chọn.</p>}

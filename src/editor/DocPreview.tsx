@@ -12,6 +12,7 @@ import { renderAsync } from 'docx-preview';
 import type { Level } from '../engine/types';
 import { alignParas, alignStats } from './align';
 import { listAllParagraphTexts, listCells, readDocumentXml, type EditableCell } from './cell-edit';
+import { kieuCuon } from '../ui/lop';
 import './editor.css';
 
 export interface PreviewHighlight { paraIndex?: number; text?: string; level: Level }
@@ -23,7 +24,7 @@ export interface DocPreviewProps {
   highlights?: PreviewHighlight[];
   focus?: PreviewFocus | null;
   /** bấm một ô bảng ở bản xem trước */
-  onSelectCell?: (cell: EditableCell) => void;
+  onSelectCell?: (cell: EditableCell, docPara?: number) => void;
   selectedCell?: CellRef | null;
   onReady?: (info: PreviewInfo) => void;
   className?: string;
@@ -82,6 +83,9 @@ export default function DocPreview({ data, highlights, focus, onSelectCell, sele
   const cb = useRef({ onSelectCell, onReady });
   cb.current = { onSelectCell, onReady };
 
+  const daCuon = useRef<PreviewFocus | null>(null); // chỗ đã cuộn tới: vẽ lại sau khi lưu thì không nhảy về đó nữa
+  const cho = useRef({ top: 0, left: 0 });          // đang đọc tới đâu, để vẽ lại xong vẫn ở chỗ đó
+
   // ---- vẽ ----
   useEffect(() => {
     let stale = false;
@@ -90,11 +94,17 @@ export default function DocPreview({ data, highlights, focus, onSelectCell, sele
     (async () => {
       try {
         const xml = await readDocumentXml(data);
-        await renderAsync(data, b, st, {
+        // vẽ sẵn ở ngoài rồi thay một lần: lưu xong một ô không bị trắng khung, không nhảy về đầu file
+        const nhap = document.createElement('div'), kieu = document.createElement('div');
+        await renderAsync(data, nhap, kieu, {
           className: 'docx', inWrapper: true, ignoreWidth: false, breakPages: true, useBase64URL: true,
           renderHeaders: true, renderFooters: true, renderFootnotes: false, renderEndnotes: false, ignoreLastRenderedPageBreak: true,
         });
         if (stale) return;
+        cho.current = { top: host.current?.scrollTop ?? 0, left: host.current?.scrollLeft ?? 0 };
+        st.replaceChildren(...kieu.childNodes);
+        const oTro = b.contains(document.activeElement) ? document.activeElement!.getAttribute('data-cell') : null;
+        b.replaceChildren(...nhap.childNodes);
         const texts = listAllParagraphTexts(xml);
         const domPs = Array.from(b.querySelectorAll('article p'));
         const map = alignParas(domPs.map(p => p.textContent ?? ''), texts);
@@ -107,7 +117,7 @@ export default function DocPreview({ data, highlights, focus, onSelectCell, sele
         for (const c of cs) {
           const el = c.paras.map(p => els[p.docPara]).find(Boolean);
           const td = el?.closest('td');
-          if (td) { td.setAttribute('data-cell', cellKey(c)); td.classList.add('dp-editable'); cm++; }
+          if (td) { td.setAttribute('data-cell', cellKey(c)); td.classList.add('dp-editable'); td.tabIndex = 0; cm++; }
         }
         // bề ngang thật: bảng của giáo án thường tràn quá lề phải của trang
         b.style.setProperty('zoom', '1');
@@ -119,6 +129,7 @@ export default function DocPreview({ data, highlights, focus, onSelectCell, sele
         const vua = (host.current?.clientWidth ?? 0) / natural.current;
         if (vua > 0 && vua < 0.45 && host.current!.clientWidth < 600) setBoost(b0 => (b0 === 1 ? Math.min(4, Math.round(6.5 / vua) / 10) : b0));
         const stat = alignStats(Array.from(b.querySelectorAll('article p')).map(p => p.textContent ?? ''), texts);
+        if (oTro) b.querySelector<HTMLElement>(`td[data-cell="${oTro}"]`)?.focus({ preventScroll: true });
         setReady(n => n + 1);
         setBusy(false);
         cb.current.onReady?.({ ...stat, cells: cs.length, cellsMapped: cm });
@@ -126,7 +137,7 @@ export default function DocPreview({ data, highlights, focus, onSelectCell, sele
         if (!stale) { setError((e as Error).message || 'Không xem trước được file này'); setBusy(false); }
       }
     })();
-    return () => { stale = true; b.innerHTML = ''; st.innerHTML = ''; };
+    return () => { stale = true; };
   }, [data]);
 
   // ---- co giãn vừa khung ----
@@ -138,6 +149,7 @@ export default function DocPreview({ data, highlights, focus, onSelectCell, sele
     b.style.setProperty('zoom', String(Math.max(0.1, base * boost)));
   }, [boost]);
   useLayoutEffect(fit, [fit, ready]);
+  useLayoutEffect(() => { if (ready > 1) host.current?.scrollTo({ ...cho.current, behavior: 'instant' }); }, [ready]);
   useEffect(() => {
     const h = host.current;
     if (!h || typeof ResizeObserver === 'undefined') return;
@@ -176,14 +188,19 @@ export default function DocPreview({ data, highlights, focus, onSelectCell, sele
     const found = focus.found ?? focus.text;
     if (focus.paraIndex !== undefined) el = paraEls.current[focus.paraIndex];
     else if (found) {
-      const k = norm(found);
-      if (k) el = paraEls.current.find(p => p && norm(p.textContent ?? '').includes(k));
+      const tim = (s: string) => { const k = norm(s); return k.length > 1 ? paraEls.current.find(p => p && norm(p.textContent ?? '').includes(k)) : undefined; };
+      el = tim(found);
+      // lỗi trải qua mấy dòng thì máy ghi nối bằng “ / ”: tới dòng dài nhất trong số đó
+      if (!el) for (const s of found.split(/\s*[/\n]\s*/).sort((x, y) => y.length - x.length)) if (norm(s).length > 5 && (el = tim(s))) { markText(el, s.trim()); break; }
     }
     if (!el) return;
     el.classList.add('dp-focus');
     if (found) markText(el, found);
+    if (daCuon.current === focus) return;
+    daCuon.current = focus;
     const r = el.getBoundingClientRect(), hr = h.getBoundingClientRect();
-    h.scrollTo({ top: h.scrollTop + (r.top - hr.top) - hr.height / 3, behavior: 'smooth' });
+    const khuat = r.left < hr.left || r.left > hr.right - 60; // điện thoại: cột cần xem nằm ngoài khung
+    h.scrollTo({ top: h.scrollTop + (r.top - hr.top) - hr.height / 3, left: khuat ? h.scrollLeft + (r.left - hr.left) - 12 : h.scrollLeft, behavior: kieuCuon() });
   }, [focus, ready, busy]);
 
   // ---- ô đang chọn ----
@@ -193,13 +210,22 @@ export default function DocPreview({ data, highlights, focus, onSelectCell, sele
     if (selectedCell) b.querySelector(`td[data-cell="${cellKey(selectedCell)}"]`)?.classList.add('dp-selected');
   }, [selectedCell, ready]);
 
-  const onClick = (e: React.MouseEvent) => {
-    const td = (e.target as Element).closest?.('td[data-cell]');
+  const moO = (el: Element) => {
+    const td = el.closest('td[data-cell]');
     if (!td || !cb.current.onSelectCell) return;
-    if (window.getSelection()?.toString()) return;      // đang bôi chữ để chép, không mở khung sửa
     const key = td.getAttribute('data-cell')!;
     const c = cells.current.find(x => cellKey(x) === key);
-    if (c) cb.current.onSelectCell(c);
+    const p = el.closest('p[data-dp]')?.getAttribute('data-dp');
+    if (c) cb.current.onSelectCell(c, p ? +p : undefined);
+  };
+  const onClick = (e: React.MouseEvent) => {
+    if (window.getSelection()?.toString()) return;      // đang bôi chữ để chép, không mở khung sửa
+    moO(e.target as Element);
+  };
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if ((e.key !== 'Enter' && e.key !== ' ') || !(e.target as Element).matches('td[data-cell]')) return;
+    e.preventDefault();
+    moO(e.target as Element);
   };
 
   return (
@@ -209,8 +235,8 @@ export default function DocPreview({ data, highlights, focus, onSelectCell, sele
         <button type="button" onClick={() => setBoost(1)} aria-label="Vừa khung">Vừa khung</button>
         <button type="button" onClick={() => setBoost(v => Math.min(4, +(v + 0.5).toFixed(1)))} disabled={boost >= 4} aria-label="Phóng to">+</button>
       </div>
-      <div className="dp-host" ref={host} onClick={onClick}>
-        {busy && !error && <div className="dp-status" role="status">Đang mở file…</div>}
+      <div className="dp-host" ref={host} onClick={onClick} onKeyDown={onKeyDown}>
+        {busy && !ready && !error && <div className="dp-status" role="status">Đang mở file…</div>}
         {error && <div className="dp-status dp-error" role="alert">{error}</div>}
         <div className="dp-style" ref={style} />
         <div className="dp-body" ref={body} />
