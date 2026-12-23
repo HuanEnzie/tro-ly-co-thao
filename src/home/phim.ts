@@ -2,11 +2,11 @@
  * Phim 12,5 giây của trang chủ. Dựng từ mẫu Atlas Stripe Motion (nhịp, đường chuyển cảnh, nhạc), đổi vật và nội dung cho app:
  * chong chóng giấy trên tờ kế hoạch hôm nay, cô bấm Soạn, dấu tích, vòng 173 ngày học của cả năm, xong rồi, tên app.
  *
- * Toạ độ: gốc ở giữa khung, đơn vị ảo. `bo` cho biết khung ngang hay dọc và chỗ đặt sân khấu,
+ * Toạ độ: gốc ở giữa khung, đơn vị ảo. `Khung` cho biết màn ngang hay dọc và chỗ đặt sân khấu,
  * nên cùng một phim chạy được trên laptop, điện thoại dọc và khi xuất video.
  */
 import T from './vendor/three.js';
-import type { ToHomNay, VongNam } from './nam-hoc';
+import { MAU_CD, type ToHomNay, type VongNam } from './nam-hoc';
 
 type C = CanvasRenderingContext2D;
 const { sin, cos, PI: P, abs, min, max, floor, exp } = Math, TAU = P * 2;
@@ -20,12 +20,8 @@ const pulse = (t: number, a: number, k = 10) => (t < a ? 0 : exp(-k * (t - a)));
 const ease = (t: number, a: number, b: number) => { const x = u(t, a, b); return x ** 2.65 / (x ** 2.65 + (1 - x) ** 2.65); };
 
 export const MAU = { muc: '#3b2a78', dam: '#1d1147', nhat: '#7a66c9', giay: '#fdfcff', chu: '#241a4d', do: '#e4574c', cam: '#ff9b45', troi: '#6fbdf0', hong: '#ff8fa3', vang: '#ffd24a', la: '#7fd08d' };
-/** màu 10 chủ đề trên vòng năm học, hai chủ đề kề nhau luôn khác hẳn nhau */
-export const MAU_CD = ['#ffd24a', '#ff8fa3', '#7fd08d', '#6fbdf0', '#ff9b45', '#a5e08a', '#ff7468', '#7ddfe0', '#ffc2cc', '#c9b8ff'];
 const DAU = 'Andika', THAN = '"Be Vietnam Pro"';
-export const DAI = 12.5;
 
-export interface Bo { doc: boolean; phim: boolean }
 interface Khung { X: number; Y: number; U: number; W: number; H: number; doc: boolean; S: [number, number]; sk: number; to: [number, number, number]; tit: { x: number; y: number; co: number; giua: boolean } }
 
 /** chỗ đặt mọi thứ theo cỡ khung. phim = chạy cả màn hình, sân khấu ở giữa; không thì chừa cột chữ */
@@ -92,7 +88,7 @@ function vom(g: any, r: number) {
 }
 
 export interface Phim { ve(t: number, nay?: number, mau?: number): void; /** le = lề trái của phần chữ trên trang, tính theo phần bề ngang */
-  co(w: number, h: number, phim: boolean, le?: number): void; dep(): void; canvas: HTMLCanvasElement; khung(): Khung }
+  co(w: number, h: number, phim: boolean, le?: number): void; }
 
 export async function dungPhim(canvas: HTMLCanvasElement, to: ToHomNay, sau: ToHomNay, vong: VongNam): Promise<Phim> {
   const thu = 'Soạn bài xong sớm Trợ lý cô Thảo Thứ Hai Bảy ệ ữ ợ ỹ 0123456789';
@@ -105,12 +101,11 @@ export async function dungPhim(canvas: HTMLCanvasElement, to: ToHomNay, sau: ToH
   const Z = 540 / Math.tan(P / 15), cam = new T.PerspectiveCamera(24, 1, 1, 9000); cam.position.z = Z;
 
   // ---------------------------------------------------------------- ba tờ giấy
-  const TIM = dai, kho = vai(8, 8).getContext('2d')!;
   function toGiay(i: number, to: ToHomNay) {
     const k = vai(1024, 1536).getContext('2d')!; k.scale(2, 2);
     const nen = [[`#6a53c4`, MAU.muc, '#2b1b66'], ['#ffc07a', MAU.cam, '#f4703c'], ['#ffe588', MAU.vang, '#f7b52c']][i], fg = i ? MAU.dam : '#fff';
     hop(k, 0, 0, 512, 768, 22, '#fff'); k.save(); k.clip();
-    k.fillStyle = TIM(k, 0, 60, 420, 580, ...nen); k.fillRect(0, 0, 512, 572);
+    k.fillStyle = dai(k, 0, 60, 420, 580, ...nen); k.fillRect(0, 0, 512, 572);
     k.strokeStyle = i ? '#1d114716' : '#ffffff1c'; k.lineWidth = 1; // ô ly
     for (let x = 32; x < 512; x += 32) { k.beginPath(); k.moveTo(x, 0); k.lineTo(x, 572); k.stroke(); }
     for (let y = 28; y < 572; y += 32) { k.beginPath(); k.moveTo(0, y); k.lineTo(512, y); k.stroke(); }
@@ -364,9 +359,7 @@ export async function dungPhim(canvas: HTMLCanvasElement, to: ToHomNay, sau: ToH
     c.setTransform(L.U, 0, 0, L.U, L.W / 2, L.H / 2); c.globalAlpha = 1; c.textBaseline = 'alphabetic';
     if (t < 5) mo(t, n); if (t > 4.758 && t < 9.381) vongNam(t); if (t > 8.78 && t < 11.393) xong(t); if (t > 10.21) ket(t);
   }
-  kho.canvas.width = 1;
   return {
-    canvas, khung: () => L,
     ve(t, nay = t, mau = 1) {
       if (mau === 1) { c = ra; motKhung(t, nay); return; }
       if (tam.width !== L.W || tam.height !== L.H) { tam.width = L.W; tam.height = L.H; }
@@ -375,6 +368,5 @@ export async function dungPhim(canvas: HTMLCanvasElement, to: ToHomNay, sau: ToH
       ra.globalAlpha = 1; c = ra;
     },
     co(w, h, phim, le) { if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.setSize(w, h, false); } L = tinhKhung(w, h, phim, le); oLy = null; },
-    dep() { gl.dispose(); gl.forceContextLoss?.(); },
   };
 }

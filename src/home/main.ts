@@ -1,6 +1,6 @@
 /** Trang chủ: phim chạy theo cuộn, vòng năm học bấm được. Chữ và nút có sẵn trong HTML, phim nạp sau. */
 import type { Phim } from './phim';
-import { CHU_DE, gon, homNay, khoang, LV, ngay, THU_TEN, TUAN, viTri, vongNam } from './nam-hoc';
+import { CHU_DE, gon, homNay, khoang, LV, MAU_CD, ngay, THU_TEN, TUAN, viTri, vongNam } from './nam-hoc';
 
 const $ = <T extends Element>(q: string) => document.querySelector(q) as T;
 const root = document.body, khung = $<HTMLElement>('.phim'), dinh = $<HTMLElement>('.dinh'), man = $<HTMLCanvasElement>('#man');
@@ -16,10 +16,9 @@ o.onchange = () => { try { if (o.checked) localStorage.setItem('tlct.vaoThang', 
 // ---------------------------------------------------------------- vòng năm học
 function dungVong() {
   const v = vongNam(), nay = viTri(); let chon = nay;
-  const mau = ['#ffd24a', '#ff8fa3', '#7fd08d', '#6fbdf0', '#ff9b45', '#a5e08a', '#ff7468', '#7ddfe0', '#ffc2cc', '#c9b8ff'];
   $('#vong').innerHTML = `<svg viewBox="-500 -500 1000 1000" role="group" aria-label="35 tuần của năm học">${v.tuan.map((w, i) => {
     const d = (w.goc * 180) / Math.PI;
-    return `<g data-i="${i}" transform="rotate(${d.toFixed(2)})"><rect class="nen" x="-37" y="-490" width="74" height="262" rx="34"/>${w.ngay.map(k => `<circle cy="${-(252 + k * 50)}" r="${(15 + k * 2.7).toFixed(1)}" fill="${mau[(w.c - 1) % 10]}"/>`).join('')}</g>`;
+    return `<g data-i="${i}" transform="rotate(${d.toFixed(2)})"><rect class="nen" x="-37" y="-490" width="74" height="262" rx="34"/>${w.ngay.map(k => `<circle cy="${-(252 + k * 50)}" r="${(15 + k * 2.7).toFixed(1)}" fill="${MAU_CD[(w.c - 1) % 10]}"/>`).join('')}</g>`;
   }).join('')}<text y="22" id="so-tuan"></text><text class="nho" y="72" id="so-ten"></text></svg>`;
   const veLai = (cham = false) => {
     const t = TUAN[chon], cd = CHU_DE.find(c => c.so === t.c)!, h = homNay();

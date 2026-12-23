@@ -76,6 +76,14 @@ body:not(.co-phim) .keo { display: none; }
 .viec a > span { color: var(--mo); }
 .viec a:hover q { color: var(--muc); text-decoration: underline; text-decoration-color: #e4574c; text-decoration-thickness: 3px; text-underline-offset: 7px; }
 
+/* ---------- ảnh app thật ---------- */
+.man-hinh { padding: clamp(24px, 4vw, 60px) var(--le) clamp(80px, 11vw, 160px); overflow: hidden; }
+.man-hinh p { margin-top: 14px; max-width: 58ch; color: var(--mo); }
+.hai-may { position: relative; margin-top: clamp(32px, 4.5vw, 64px); padding-right: 11%; }
+.hai-may img { display: block; height: auto; background: #fff; }
+.may { width: 100%; border-radius: 14px; box-shadow: 0 0 0 1px var(--ke), 0 40px 80px -30px #1d114759; }
+.dt { position: absolute; right: 0; bottom: -7%; width: 23%; border-radius: clamp(14px, 2.2vw, 30px); box-shadow: 0 0 0 clamp(4px, .6vw, 8px) var(--dam), 0 30px 60px -16px #1d114780; }
+
 /* ---------- vòng năm học ---------- */
 .nam { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: clamp(28px, 5vw, 90px); align-items: center; padding: clamp(56px, 7vw, 100px) var(--le); background: var(--dam); color: #fff; }
 .nam :focus-visible { outline-color: var(--vang); }
@@ -105,6 +113,7 @@ body:not(.co-phim) .keo { display: none; }
 .rap-thanh button { min-height: 44px; min-width: 84px; padding: 8px 18px; border: 0; border-radius: 10px; background: #fff; color: var(--muc); font: 600 16px var(--than); box-shadow: 0 2px 14px #1d114733; cursor: pointer; } .rap-thanh input { flex: 1; min-width: 0; accent-color: #8f7ad8; }
 
 @media (max-width: 767px) {
+  .hai-may { padding: 0; } .may { width: 150%; max-width: none; } .dt { width: 44%; right: 4px; bottom: -22%; } .man-hinh { padding-bottom: 150px; }
   .viec a { grid-template-columns: minmax(0, 1fr); padding: 18px 0; } .nam { grid-template-columns: minmax(0, 1fr); } .nam-chu { display: contents; } .nam-chu > :not(#tuan) { order: -2; margin: 0; } .nam-chu > p { margin-top: -20px; } #vong { order: -1; margin-inline: -8px; } #tuan { margin-top: 0; min-height: 440px; } .t-ngay li { grid-template-columns: 14px 92px minmax(0, 1fr); gap: 10px; } .biet dl { grid-template-columns: minmax(0, 1fr); gap: 26px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

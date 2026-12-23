@@ -7,6 +7,9 @@ export const CHU_DE = J.cd;
 export const THU_TEN = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu'];
 export const LV: Record<string, [string, string]> = { pttc: ['Thể chất', '#ff9b45'], ptnt: ['Nhận thức', '#6fbdf0'], ptnn: ['Ngôn ngữ', '#ff8fa3'], pttm: ['Thẩm mĩ', '#ffd24a'], tcxh: ['Tình cảm xã hội', '#7fd08d'] };
 
+/** màu 10 chủ đề trên vòng năm học, hai chủ đề kề nhau luôn khác hẳn nhau */
+export const MAU_CD = ['#ffd24a', '#ff8fa3', '#7fd08d', '#6fbdf0', '#ff9b45', '#a5e08a', '#ff7468', '#7ddfe0', '#ffc2cc', '#c9b8ff'];
+
 export const ngay = (iso: string, them = 0) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d + them); };
 export const gon = (x: Date) => `${x.getDate()}/${x.getMonth() + 1}`;
 export const khoang = (t: TuanGon) => `${gon(ngay(t.a))} – ${gon(ngay(t.b))}`;
