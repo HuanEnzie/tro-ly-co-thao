@@ -3,7 +3,7 @@
  * Mỗi lần lưu là một bản MỚI (id mới): không có hàm ghi đè nội dung file.
  */
 
-export type LoaiFile = 'docx' | 'xlsx' | 'pdf' | 'khac';
+export type LoaiFile = 'docx' | 'xlsx' | 'pptx' | 'pdf' | 'khac';
 export type NguonTL = 'tai-len' | 'tro-ly' | 'soan' | 'danh-gia' | 'soat';
 
 export interface TaiLieu {
@@ -115,7 +115,7 @@ export const newId = () => `${Date.now().toString(36)}${Math.random().toString(3
 
 // ---------------------------------------------------------------- tài liệu
 
-const loaiOf = (ten: string): LoaiFile => (/\.docx$/i.test(ten) ? 'docx' : /\.xlsx$/i.test(ten) ? 'xlsx' : /\.pdf$/i.test(ten) ? 'pdf' : 'khac');
+const loaiOf = (ten: string): LoaiFile => (/\.docx$/i.test(ten) ? 'docx' : /\.xlsx$/i.test(ten) ? 'xlsx' : /\.pptx$/i.test(ten) ? 'pptx' : /\.pdf$/i.test(ten) ? 'pdf' : 'khac');
 const MAX_TEXT = 300_000;
 
 /** trích chữ từ docx / xlsx (để tìm và cho trợ lý đọc); lỗi thì trả chuỗi rỗng */
@@ -272,6 +272,26 @@ export async function dsTaiLieu(): Promise<TaiLieuTom[]> {
   return (await tatCaChu()).map(({ text, ...r }) => ({ ...r, trich: text.slice(0, 160) }));
 }
 
+/** đổi tên file, giữ nguyên đuôi; trùng tên file khác thì báo để cô chọn tên khác */
+export async function doiTen(id: string, ten: string): Promise<TaiLieu> {
+  const kq = await khoa(async () => {
+    const t = await layTaiLieu(id);
+    if (!t) throw new Error('File này đã bị xoá khỏi Tài liệu.');
+    const duoi = t.ten.match(/\.[a-z0-9]+$/i)?.[0] ?? '';
+    let goc = ten.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (duoi && goc.toLowerCase().endsWith(duoi.toLowerCase())) goc = goc.slice(0, -duoi.length).trim();
+    if (!goc) throw new Error('Tên file đang để trống.');
+    const moi = goc + duoi;
+    if (moi === t.ten) return t;
+    if ((await tatCaChu()).some(x => x.id !== id && x.ten === moi)) throw new Error('Đã có file khác mang tên này.');
+    const tl = { ...t, ten: moi };
+    await ghiFile(tl);
+    return tl;
+  });
+  bao();
+  return kq;
+}
+
 export async function xoaTaiLieu(id: string) {
   await lam('docs', 'readwrite', s => s.delete(id));
   dangDoc = null;
@@ -363,6 +383,7 @@ export async function khoiPhuc(f: Blob): Promise<{ themFile: number; themChat: n
 const MIME: Record<LoaiFile, string> = {
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   pdf: 'application/pdf',
   khac: 'application/octet-stream',
 };

@@ -6,7 +6,7 @@
 import type { Program } from '../engine/types';
 import type { KhgdData } from '../khgd/types';
 import { fmtNgay, LINH_VUC_TEN } from '../khgd/types';
-import { khop, KIEU_TEN, layTaiLieu, luuTaiLieu, tatCaTaiLieu, type TaiLieu } from '../kho/db';
+import { khop, KIEU_TEN, layTaiLieu, luuTaiLieu, tatCaChu, tatCaTaiLieu, type TaiLieu } from '../kho/db';
 import { load, save } from '../ui/storage';
 import { QUY_DINH_TO, TRANG, type ToolName } from './spec';
 import { goiSoanBai } from './api';
@@ -38,7 +38,7 @@ const chuongTrinhTuan = async (tuan: number, ctx: ToolCtx) => (await import('./e
 
 async function tim(a: Args): Promise<Out> {
   const q = str(a.tu_khoa);
-  const all = await tatCaTaiLieu();
+  const all = await tatCaChu();
   const hits = all.map(t => ({ t, d: khop(t, q) })).filter(x => x.d > 0).sort((x, y) => y.d - x.d || y.t.ngay - x.t.ngay).slice(0, 20);
   return {
     tong_trong_kho: all.length,

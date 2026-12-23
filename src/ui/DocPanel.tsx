@@ -1,6 +1,6 @@
 /** Khung xem file: cạnh khung chat trên máy tính, toàn màn hình trên điện thoại. Bấm ô để sửa tay, bôi đen chữ để nhờ trợ lý sửa. */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { capNhatNhap, laNhap, layTaiLieu, luuTaiLieu, taiVe, type TaiLieu } from '../kho/db';
+import { capNhatNhap, laNhap, doiTen, layTaiLieu, luuTaiLieu, taiVe, type TaiLieu } from '../kho/db';
 import { useChat } from './chat';
 import FileIcon from './FileIcon';
 import { Icon } from './Icons';
@@ -42,6 +42,7 @@ export default function DocPanel() {
   const [t, setT] = useState<TaiLieu | null>(null);
   const [mat, setMat] = useState(false);
   const [msg, setMsg] = useState('');
+  const [doi, setDoi] = useState<string | null>(null); // đang gõ tên mới
   const vuaLuu = useRef(''); // id bản nháp do chính khung này vừa lưu: không vẽ lại từ đầu
   const khung = useRef<HTMLElement>(null);
   const chuot = useMedia('(pointer: fine)');
@@ -57,7 +58,7 @@ export default function DocPanel() {
   useEffect(() => {
     if (id && id === vuaLuu.current) return;
     vuaLuu.current = '';
-    setMat(false); setMsg('');
+    setMat(false); setMsg(''); setDoi(null);
     if (!id) { setT(null); return; }
     let huy = false;
     layTaiLieu(id).then(x => { if (huy) return; setT(x ?? null); setMat(!x); }).catch(() => { if (!huy) setMat(true); });
@@ -81,7 +82,7 @@ export default function DocPanel() {
   const luu = useCallback(async (d: ArrayBuffer, ten: string) => {
     const h = hien.current;
     if (!h) return;
-    const moi = laNhap(h) ? await capNhatNhap(h.id, d) : await luuTaiLieu(ten, d, 'soat');
+    const moi = laNhap(h) ? await capNhatNhap(h.id, d, h.ngay) : await luuTaiLieu(ten, d, 'soat');
     hien.current = moi;
     setMsg(`Đã lưu vào “${moi.ten}”`);
     if (moi.id !== h.id) { vuaLuu.current = moi.id; moFile(moi.id, { thay: true }); }
@@ -99,7 +100,7 @@ export default function DocPanel() {
   };
   const nhoEm = () => { const h = hien.current ?? t; if (h) { themKem({ ten: h.ten, id: h.id }); veChat(h); } };
   const nut = t && <>
-    {t.loai !== 'khac' && <button className="btn nho" onClick={nhoEm}>Nhờ em</button>}
+    {t.loai !== 'khac' && t.loai !== 'pptx' && <button className="btn nho" onClick={nhoEm}>Nhờ em</button>}
     {t.loai === 'docx' && <button className="btn nho" disabled={dangSoat} onClick={() => void soat()}>{dangSoat ? 'Đang soát…' : 'Soát lỗi'}</button>}
     <button className="btn nho primary" onClick={() => taiVe(hien.current ?? t)}><Icon id="taive" size={18} />Tải về</button>
   </>;
@@ -110,12 +111,20 @@ export default function DocPanel() {
     try { await addBuffer(h.ten, h.data); } finally { setDangSoat(false); }
   };
 
+  const xongTen = async () => {
+    if (doi === null) return;
+    try { const m = await doiTen(id, doi); hien.current = hien.current ? { ...hien.current, ten: m.ten } : m; setDoi(null); setMsg('Đã đổi tên'); }
+    catch (e) { setMsg((e as Error).message); }
+  };
+
   return (
     <aside className="khung-xem" ref={khung} tabIndex={-1} aria-label={`Xem file ${ten}`}>
       <header>
         {t && <FileIcon loai={t.loai} size={30} />}
-        <div className="xem-ten"><b title={ten}>{ten || (mat ? 'Không thấy file' : 'Đang mở…')}</b>{msg && <span role="status">{msg}</span>}</div>
-        {!hep && nut}
+        {doi === null
+          ? <div className="xem-ten">{t ? <button className="doi-ten" onClick={() => { setMsg(''); setDoi(ten.replace(/\.[a-z0-9]+$/i, '')); }} title="Đổi tên file" aria-label={`Đổi tên ${ten}`}><b>{ten}</b><Icon id="soan" size={16} /></button> : <b>{mat ? 'Không thấy file' : 'Đang mở…'}</b>}{msg && <span role="status">{msg}</span>}</div>
+          : <form className="xem-ten sua-ten" onSubmit={e => { e.preventDefault(); void xongTen(); }}><input autoFocus value={doi} onChange={e => setDoi(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); setDoi(null); setMsg(''); } }} aria-label="Tên file" /><button className="btn nho primary">Lưu tên</button>{msg && <span role="alert">{msg}</span>}</form>}
+        {!hep && doi === null && nut}
         <button className="nut-o" onClick={dongFile} aria-label="Đóng file"><Icon id="dong" /></button>
       </header>
       <div className="xem-than">
@@ -128,7 +137,7 @@ export default function DocPanel() {
           {t?.loai === 'xlsx' && data && <BangXem data={data} />}
         </Suspense>
         {t?.loai === 'pdf' && <Pdf t={t} />}
-        {t?.loai === 'khac' && <p className="note">Em chưa xem được kiểu file này. Cô tải về để mở.</p>}
+        {(t?.loai === 'khac' || t?.loai === 'pptx') && <p className="note">{t.loai === 'pptx' ? 'File PowerPoint, cô tải về rồi mở bằng PowerPoint.' : 'Em chưa xem được kiểu file này. Cô tải về để mở.'}</p>}
       </div>
       {hep && t && <footer>{nut}</footer>}
       {boi && <button className="nho-sua" style={{ left: boi.x, top: boi.y }} disabled={busy} onPointerDown={e => e.preventDefault()} onClick={nhoSua}>{busy ? 'Em đang bận việc khác' : 'Nhờ em sửa đoạn này'}</button>}

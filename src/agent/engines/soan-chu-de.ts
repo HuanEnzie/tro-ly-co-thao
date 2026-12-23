@@ -7,7 +7,7 @@
 import type { Program } from '../../engine/types';
 import type { KhgdData, LinhVuc } from '../../khgd/types';
 import type { ChiTiet } from '../../khgd/chi-tiet';
-import { khongDau, luuTaiLieu, tatCaTaiLieu, type TaiLieu } from '../../kho/db';
+import { khongDau, layTaiLieu, luuTaiLieu, tatCaChu, tatCaTaiLieu, type TaiLieu } from '../../kho/db';
 import { load, save } from '../../ui/storage';
 import { CO_DIEN, tachDeTai, type DeTai } from '../../soan/chung';
 import type { Sua, Thu } from '../../soan/chuong-trinh-hoc';
@@ -28,12 +28,14 @@ let cache: { id: string; d: KhgdData; ct: ChiTiet } | null = null;
 /** file Chuẩn mới nhất trong kho → dữ liệu năm học + phần lịch / mục tiêu chi tiết */
 async function chuan(): Promise<{ d: KhgdData; ct: ChiTiet; ten: string }> {
   // mọi file Excel KHGD trong kho; file tên có "Chuẩn" trước, rồi file mới nhất; file nào đọc lỗi thì thử file sau
-  const ds = (await tatCaTaiLieu()).filter(t => t.loai === 'xlsx' && (t.kieu === 'khgd' || /KHGD|chu[aẩ]n/i.test(t.ten)))
+  const ds = (await tatCaChu()).filter(t => t.loai === 'xlsx' && (t.kieu === 'khgd' || /KHGD|chu[aẩ]n/i.test(t.ten)))
     .sort((a, b) => Number(/chu[aẩ]n/i.test(b.ten)) - Number(/chu[aẩ]n/i.test(a.ten)) || b.ngay - a.ngay);
   if (!ds.length) return caiSan();
   if (cache && ds.some(f => f.id === cache!.id)) { const f = ds.find(x => x.id === cache!.id)!; return { d: cache.d, ct: cache.ct, ten: f.ten }; }
   let loi = '';
-  for (const f of ds) {
+  for (const { id } of ds) {
+    const f = await layTaiLieu(id);
+    if (!f) continue;
     try {
       const { docChiTiet } = await import('../../khgd/chi-tiet');
       const ct = await docChiTiet(f.data);

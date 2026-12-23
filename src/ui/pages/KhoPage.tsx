@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { coKb, dsTaiLieu, khoiPhuc, khop, KIEU_TEN, luuNeuMoi, NGUON_TEN, onKhoChange, saoLuu, taiVeId, TaiLieuTom, tatCaTaiLieu, xoaTaiLieu } from '../../kho/db';
+import { coKb, dsTaiLieu, khoiPhuc, khop, KIEU_TEN, luuNeuMoi, NGUON_TEN, onKhoChange, saoLuu, taiVeId, TaiLieuTom, tatCaChu, xoaTaiLieu } from '../../kho/db';
 import { useChat } from '../chat';
 import FileIcon from '../FileIcon';
 import { Icon } from '../Icons';
@@ -34,7 +34,7 @@ export default function KhoPage() {
   useEffect(() => {
     if (!dangTim) return;
     let huy = false;
-    tatCaTaiLieu().then(l => { if (!huy) setChu(new Map(l.map(t => [t.id, t.text]))); }).catch(() => undefined);
+    tatCaChu().then(l => { if (!huy) setChu(new Map(l.map(t => [t.id, t.text]))); }).catch(() => undefined);
     return () => { huy = true; };
   }, [dangTim, ds]);
 
@@ -70,7 +70,7 @@ export default function KhoPage() {
   async function lay(f: File | undefined) {
     if (!f) return;
     setErr(''); setMsg(''); setBusy('Đang khôi phục…');
-    try { const r = await khoiPhuc(f); setMsg(`Đã thêm lại ${r.themFile} file và ${r.themChat} việc.${r.boQua ? ` ${r.boQua} file đã có sẵn nên bỏ qua.` : ''}`); }
+    try { const r = await khoiPhuc(f); setMsg(`Đã thêm lại ${r.themFile} file và ${r.themChat} việc.${r.boQua ? ` ${r.boQua} file đã có sẵn nên bỏ qua.` : ''}${r.hong ? ` ${r.hong} file bị hỏng trong gói nên không lấy lại được.` : ''}`); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(''); }
   }
   const nhoEm = (t: TaiLieuTom) => { themKem({ id: t.id, ten: t.ten }); go('tro-ly'); };
@@ -105,7 +105,7 @@ export default function KhoPage() {
                 <span className="ds-nut hoi-xoa"><span className="note">Xoá hẳn?</span><button className="btn nho" onClick={() => { void xoaTaiLieu(t.id); setHoi(''); }}>Xoá</button><button className="btn nho" autoFocus onClick={() => setHoi('')}>Giữ</button></span>
               ) : (
                 <span className="ds-nut">
-                  <button className="btn nho them" onClick={() => nhoEm(t)}>Nhờ em</button>
+                  {t.loai !== 'khac' && t.loai !== 'pptx' && <button className="btn nho them" onClick={() => nhoEm(t)}>Nhờ em</button>}
                   <button className="nut-o them" onClick={() => void taiVeId(t.id)} aria-label={`Tải về ${t.ten}`} title="Tải về"><Icon id="taive" size={20} /></button>
                   <button className="nut-o" onClick={() => setHoi(t.id)} aria-label={`Xoá ${t.ten}`} title="Xoá"><Icon id="xoa" size={20} /></button>
                 </span>

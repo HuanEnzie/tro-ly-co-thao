@@ -1,11 +1,12 @@
 /** biểu tượng loại file: Word (W xanh), Excel (X xanh lá), PDF (đỏ), khác (xám) — để cô nhìn là phân biệt */
-export type KieuIcon = 'docx' | 'xlsx' | 'pdf' | 'khac';
+export type KieuIcon = 'docx' | 'xlsx' | 'pptx' | 'pdf' | 'khac';
 
 export const kieuTuTen = (ten: string): KieuIcon =>
-  /\.docx?$/i.test(ten) ? 'docx' : /\.xlsx?$/i.test(ten) ? 'xlsx' : /\.pdf$/i.test(ten) ? 'pdf' : 'khac';
+  /\.docx?$/i.test(ten) ? 'docx' : /\.xlsx?$/i.test(ten) ? 'xlsx' : /\.pptx?$/i.test(ten) ? 'pptx' : /\.pdf$/i.test(ten) ? 'pdf' : 'khac';
 
 const MAU: Record<KieuIcon, { nen: string; dam: string; chu: string }> = {
   docx: { nen: '#2b579a', dam: '#1e3f73', chu: 'W' },
+  pptx: { nen: '#c43e1c', dam: '#8f2c13', chu: 'P' },
   xlsx: { nen: '#217346', dam: '#165231', chu: 'X' },
   pdf: { nen: '#d93025', dam: '#a52219', chu: 'PDF' },
   khac: { nen: '#8a8f98', dam: '#646a73', chu: '?' },

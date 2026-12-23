@@ -218,6 +218,8 @@ input[type=checkbox], input[type=radio] { width: 20px; height: 20px; flex: none;
 @media (min-width: 1100px) { .khung-xem:not(.xem-soat) { position: relative; border-left: 1px solid var(--line); height: auto; min-height: 0; } }
 .khung-xem > header { display: flex; align-items: center; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 8px 8px 14px; border-bottom: 1px solid var(--line); }
 .xem-ten { flex: 1; min-width: 0; line-height: 1.3; } .xem-ten b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; font-size: 15px; } .xem-ten span { font-size: 13px; color: var(--ok); } .xem-ten .xem-cho { color: var(--muted); }
+.doi-ten { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; min-height: 32px; } .doi-ten svg { flex: none; color: var(--muted); } .doi-ten:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.sua-ten { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .sua-ten input { flex: 1 1 160px; min-width: 0; min-height: 40px; } .xem-ten.sua-ten span { flex-basis: 100%; color: var(--nang); }
 .xem-than { flex: 1; min-height: 0; display: flex; flex-direction: column; } .xem-than > .note, .xem-than > p { padding: 16px; }
 .xem-than > .xem-nhac { padding: 6px 14px; font-size: 13.5px; color: var(--muted); }
 .xem-pdf { flex: 1; width: 100%; border: 0; }

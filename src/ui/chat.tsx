@@ -89,8 +89,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const [err, setErr] = useState('');
   const [st, setSt] = useState<ChatStatus | null | undefined>(undefined);
   const [cho, setCho] = useState<TinGui | null>(null);
-  const [nhap, setNhap] = useState(() => sessionStorage.getItem('tlct.nhap') ?? '');
-  useEffect(() => { if (nhap) sessionStorage.setItem('tlct.nhap', nhap); else sessionStorage.removeItem('tlct.nhap'); }, [nhap]);
+  const [nhap, setNhap] = useState(''); // chữ gõ dở được giữ qua lần tải lại trong src/cap-nhat.tsx
   const [kem, setKem] = useState<Kem[]>([]);
   const [trich, setTrich0] = useState<Trich | null>(null);
   const [canMa, setCanMa] = useState(false);
@@ -151,7 +150,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       last = c;
       const moi = { ...base, ngay: Date.now(), contents: c };
       setCur(x => (x.id === base.id ? moi : x));
-      void luuChat(moi).then(napDs).catch(() => undefined);
+      void luuChat(moi).then(napDs).catch(e => setErr(`Em chưa cất được việc này vào máy. ${(e as Error).message}`));
     };
     ghi(base.contents);
     const xem = thamSo('xem');

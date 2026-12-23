@@ -1,9 +1,7 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { guardAi, parseAiJson } from '../ai/guard';
 import { userMessage } from '../ai/prompt';
-import { checkMany, countLevels, dedupe, readProgram, sortIssues } from '../engine/checker';
-import { soatFile } from '../agent/soat-tuan';
-import { alignIssues, ChainOptions, runFixChain } from './fixchain';
+import type { ChainOptions } from './fixchain';
 import { capNhatNhap, dsTaiLieu, luuNeuMoi, luuTaiLieu } from '../kho/db';
 import { Program } from '../engine/types';
 import bundled from '../data/chuong-trinh.json';
@@ -65,8 +63,13 @@ export function currentWeek(program: Program, now = new Date()): number | null {
   return program.weeks[0]?.tuan ?? null;
 }
 
+/** bộ máy soát (đọc Word, luật, căn hàng) chỉ nạp khi có file để soát, cho app mở nhanh */
+const nap = async () => { const [c, s, f] = await Promise.all([import('../engine/checker'), import('../agent/soat-tuan'), import('./fixchain')]); soatCheo = c.checkMany; return { ...c, ...s, ...f }; };
+let soatCheo: typeof import('../engine/checker').checkMany | null = null;
+
 /** soát file; với KH ngày thêm các lỗi căn hàng/khớp cô–trẻ (mức "xem") */
 async function checkItem(name: string, data: ArrayBuffer, program: Program) {
+  const { soatFile, alignIssues, sortIssues, dedupe, countLevels } = await nap();
   const report = await soatFile(name, data, program);
   if (report.parsed.kind !== 'kh-ngay') return report;
   try {
@@ -79,8 +82,9 @@ async function checkItem(name: string, data: ArrayBuffer, program: Program) {
 
 /** soát chéo KH tuần ↔ KH ngày khi có cả hai */
 function relink(list: Item[]): Item[] {
+  if (!soatCheo) return list; // chưa soát file nào
   const base = list.map(i => ({ ...i.report, issues: i.report.issues.filter(x => x.rule !== 'khop.tuan-ngay') }));
-  const linked = checkMany(base);
+  const linked = soatCheo(base);
   return list.map((i, k) => ({ ...i, report: linked[k] }));
 }
 
@@ -158,7 +162,7 @@ export function SessionProvider({ children, onFilesAdded }: { children: ReactNod
   }, []);
   const loadProgram = useCallback(async (f: File) => {
     setLoi('');
-    const p = await f.arrayBuffer().then(readProgram).catch(() => null);
+    const p = await Promise.all([f.arrayBuffer(), nap()]).then(([b, m]) => m.readProgram(b)).catch(() => null);
     if (!p || !p.weeks.length) { setLoi(`Em không thấy bảng chương trình trong “${f.name}”. Chương trình đang dùng vẫn giữ nguyên.`); return; }
     save(PROGRAM_KEY, p);
     setRieng(true);
@@ -191,7 +195,7 @@ export function SessionProvider({ children, onFilesAdded }: { children: ReactNod
   }, [passcode]);
 
   const makeFixed = useCallback(async (it: Item, opt: ChainOptions = {}) => {
-    const { data, changes, align, fill } = await runFixChain(it.data, { hdSpace: it.report.parsed.kind === 'kh-ngay', ...opt });
+    const { data, changes, align, fill } = await (await nap()).runFixChain(it.data, { hdSpace: it.report.parsed.kind === 'kh-ngay', ...opt });
     const url = URL.createObjectURL(new Blob([data as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
     const name = it.name.replace(/\.docx$/i, ' (đã sửa).docx');
     const a = document.createElement('a');

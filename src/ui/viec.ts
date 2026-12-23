@@ -1,7 +1,7 @@
 /** Hồ sơ cần chuẩn bị cho tuần tới / chủ đề tới, đối chiếu với file đã có trong Tài liệu. */
 import { useEffect, useState } from 'react';
 import { cachNgay, ngayGon, type TuanLich } from '../khgd/lich';
-import { khongDau, onKhoChange, tatCaTaiLieu, type TaiLieu } from '../kho/db';
+import { khongDau, onKhoChange, tatCaChu, type TaiLieu } from '../kho/db';
 import { useLich } from './lich';
 
 export interface Viec { id: string; ten: string; phu: string; nho: string; file: { id: string; ten: string } | null }
@@ -35,7 +35,7 @@ export function useViec(): Viec[] | null {
   useEffect(() => {
     if (!nay) return;
     let huy = false;
-    const nap = () => { tatCaTaiLieu().catch(() => []).then(d => { if (!huy) setV(dsViec(d, nay, sau, ds)); }); };
+    const nap = () => { tatCaChu().catch(() => []).then(d => { if (!huy) setV(dsViec(d, nay, sau, ds)); }); };
     nap();
     const off = onKhoChange(nap);
     return () => { huy = true; off(); };
