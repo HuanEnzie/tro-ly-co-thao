@@ -4,16 +4,96 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Trợ lý cô Thảo</title>
+    <meta name="description" content="Soạn kế hoạch, soát giáo án, làm slide và bảng đánh giá cho lớp mẫu giáo 5–6 tuổi, theo đúng kế hoạch năm học." />
+    <meta name="theme-color" content="#fdfcff" />
     <script>
-      // địa chỉ cũ của app (…/#/tro-ly) và app đã cài ra màn hình chính: vào thẳng app
-      if (/^#\//.test(location.hash) || (matchMedia('(display-mode: standalone)').matches && location.hash !== '#trang-chu')) location.replace('app/' + (/^#\//.test(location.hash) ? location.hash : ''));
+      // vào thẳng app khi: địa chỉ cũ (…/#/tro-ly), app đã cài ra màn hình chính, hoặc cô đã chọn "lần sau vào thẳng app"
+      (function () {
+        var h = location.hash, cu = /^#\//.test(h), thang = false;
+        try { thang = localStorage.getItem('tlct.vaoThang') === '1'; } catch (e) {}
+        if (cu || (h !== '#trang-chu' && (thang || matchMedia('(display-mode: standalone)').matches))) location.replace('app/' + (cu ? h : ''));
+      })();
     </script>
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
     <link rel="icon" type="image/webp" href="%BASE_URL%img/tro-ly-avatar-96.webp" />
     <link rel="apple-touch-icon" href="%BASE_URL%img/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/src/home/home.css" />
   </head>
   <body>
-    <main><h1>Trợ lý cô Thảo</h1><a href="app/">Vào app</a></main>
+    <a class="bo-qua" href="#nho-viec">Bỏ qua phim, xuống phần giới thiệu</a>
+    <header class="dau">
+      <span class="dau-ten"><img src="%BASE_URL%img/tro-ly-avatar-96.webp" alt="" width="36" height="36" />Trợ lý cô Thảo</span>
+      <a class="nut" href="app/">Vào app</a>
+    </header>
+
+    <main>
+      <section class="phim" id="phim" aria-label="Giới thiệu">
+        <div class="dinh">
+          <canvas id="man" aria-hidden="true"></canvas>
+          <div class="loi loi-1" data-tu="-1" data-den="1.95">
+            <h1>Soạn bài <br />xong sớm.</h1>
+            <p>Trợ lý soạn kế hoạch, soát giáo án, làm slide và bảng đánh giá theo đúng kế hoạch năm học của lớp.</p>
+            <p class="cap"><a class="nut to" href="app/">Vào app</a><button class="nut to vien" id="xem-phim" type="button" hidden>Xem phim 12 giây</button></p>
+          </div>
+          <div class="loi loi-ben" data-tu="2.75" data-den="4.36">
+            <h2>Cô chỉ cần nói tuần nào</h2>
+            <p>Ngày tháng, lĩnh vực và đề tài từng buổi lấy sẵn từ kế hoạch năm của tổ. Cô không phải gõ lại.</p>
+          </div>
+          <div class="loi loi-ben sang" data-tu="6.75" data-den="8.72">
+            <h2>Cả năm học đã nằm trong app</h2>
+            <p>35 tuần, 10 chủ đề. Mỗi chấm là một ngày học, đủ đề tài buổi sáng để soạn ngay.</p>
+          </div>
+          <div class="loi loi-duoi" data-tu="9.6" data-den="10.36">
+            <p>File Word, PowerPoint, Excel tải về máy, cô mở ra sửa tiếp như file mình tự làm.</p>
+          </div>
+          <div class="loi loi-duoi sang" data-tu="11.75" data-den="99">
+            <p class="cap"><a class="nut to nguoc" href="app/">Vào app</a></p>
+          </div>
+          <p class="keo" data-tu="1.3" data-den="1.95" aria-hidden="true">Kéo xuống để xem</p>
+        </div>
+      </section>
+
+      <section class="viec" id="nho-viec">
+        <h2>Nhờ một câu, ra một file</h2>
+        <ul>
+          <li><a href="app/#/tro-ly"><q>Soạn kế hoạch ngày tuần <span data-tuan-sau>17</span></q><span>File Word đúng mẫu của trường, đề tài đúng kế hoạch năm.</span></a></li>
+          <li><a href="app/#/soat"><q>Soát giúp cô giáo án này</q><span>Chỉ ra chỗ sai chính tả, sai ngày, lệch đề tài với chương trình, và sửa giúp lỗi trình bày.</span></a></li>
+          <li><a href="app/#/tro-ly"><q>Đổi trò chơi trong tiết này</q><span>Sửa đúng đoạn cô bôi đen, giữ nguyên phần còn lại, lưu thành bản mới.</span></a></li>
+          <li><a href="app/#/slide"><q>Làm slide cho tiết sáng nay</q><span>File PowerPoint có hình và trò chơi, cô bấm tới từng bước.</span></a></li>
+          <li><a href="app/#/danh-gia"><q>Làm bảng đánh giá cuối chủ đề</q><span>Bảng theo đúng số nội dung của chủ đề, tính sẵn phần tổng hợp.</span></a></li>
+          <li><a href="app/#/cong-cu"><q>Soạn chương trình học chủ đề tới</q><span>Chương trình học rồi kế hoạch giáo dục chủ đề, hai bản khớp nhau.</span></a></li>
+        </ul>
+      </section>
+
+      <section class="nam" id="nam-hoc">
+        <div class="nam-chu">
+          <h2>Tuần này lớp học gì?</h2>
+          <p>Bấm vào một tuần trên vòng tròn để xem.</p>
+          <div id="tuan" aria-live="polite"></div>
+        </div>
+        <div id="vong"></div>
+      </section>
+
+      <section class="biet">
+        <h2>Cô nên biết trước khi dùng</h2>
+        <dl>
+          <div><dt>File cô đưa vào nằm trên máy cô</dt><dd>App cất tài liệu trong trình duyệt của máy đang dùng. Đổi máy thì sao lưu ở mục Tài liệu rồi khôi phục bên máy mới.</dd></div>
+          <div><dt>File gốc luôn còn nguyên</dt><dd>Mỗi lần soạn hay sửa, app lưu thành bản mới. Cô không ưng thì mở lại bản cũ.</dd></div>
+          <div><dt>Phần trợ lý viết thì cô đọc lại</dt><dd>Đề tài và ngày tháng lấy từ kế hoạch năm. Lời dạy, câu hỏi, trò chơi là trợ lý gợi ý, cần cô xem trước khi nộp.</dd></div>
+          <div><dt>Danh sách trẻ không gửi cho trợ lý</dt><dd>App nhận ra danh sách trẻ và giữ lại trên máy. Bảng đánh giá được tính ngay trên máy cô.</dd></div>
+        </dl>
+      </section>
+
+      <section class="vao">
+        <h2>Tuần <span data-tuan-sau>17</span> cần soạn rồi, cô bắt đầu nhé?</h2>
+        <a class="nut to nguoc" href="app/">Vào app</a>
+        <label><input type="checkbox" id="vao-thang" />Lần sau vào thẳng app</label>
+      </section>
+    </main>
+
+    <dialog id="rap" aria-label="Phim giới thiệu 12 giây">
+      <div class="rap-thanh"><button type="button" id="rap-chay">Dừng</button><input id="rap-tua" type="range" min="0" max="12.48" step="0.01" value="0" aria-label="Vị trí trong phim" /><button type="button" id="rap-dong">Đóng</button></div>
+    </dialog>
     <script type="module" src="/src/home/main.ts"></script>
   </body>
 </html>
