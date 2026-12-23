@@ -3,7 +3,8 @@ import type { ChatContent, ChatPart } from '../kho/db';
 import { load } from '../ui/storage';
 import { cheSo, cheTen, doiChu } from './rieng-tu';
 
-export const CHAT_URL = `${String(import.meta.env?.VITE_API_BASE ?? '').replace(/\/$/, '')}/api/chat`;
+// viết đủ “import.meta.env.VITE_API_BASE” để lúc đóng gói thay được giá trị; chạy ngoài trình duyệt (bộ kiểm) thì không có env
+export const CHAT_URL = `${String((typeof window === 'undefined' ? '' : import.meta.env.VITE_API_BASE) ?? '').replace(/\/$/, '')}/api/chat`;
 
 export interface ChatStatus { ready: boolean; passcode: boolean; used: number; limit: number }
 export class SaiMa extends Error {}

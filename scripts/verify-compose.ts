@@ -248,6 +248,9 @@ ok(rep13.parsed.days.every(d => /vệ sinh/i.test(d.col0.join(' ')) && /trả tr
   const rep = await checkFile('t21', r.docx, p21);
   ok(/Từ 01\/02\/2027-03\/02\/2027/.test(rep.parsed.title.join(' ')) && rep.parsed.days.map(d => !!d.nghi).join() === 'false,false,false,true,true', 'tuần 21: tiêu đề đến 03/02, thứ năm – thứ sáu ghi “Nghỉ Tết Nguyên Đán”');
   ok(!nang(rep).length && r.canQuyet.filter(c => /chưa có ngày dạy/.test(c)).length === 2, `tuần 21: soát không báo thiếu ngày, có nhắc 2 đề tài chưa có ngày dạy (${nang(rep).map(i => i.message).join(' | ')})`);
+  const lt = await compose({ tuan: 21, loai: 'kh-tuan', mau: ab('public/mau/kh-tuan.docx') }, p21, {});
+  const nt = (await checkFile('kt21', lt.docx, p21)).parsed.week!.ngoaiTroi.join('\n');
+  ok(/\+ Thứ 3:/.test(nt) && !/thứ [56]/i.test(nt), 'KH tuần tuần 21: khối ngoài trời không còn dòng của thứ 5, thứ 6 (nghỉ Tết)');
   const sai = weekFrame(w(19, '(từ 18/11 đến 22/11/ 2026)'), 19);
   ok(sai.tuNgay === '18/01/2027' && sai.canQuyet.some(c => /chưa đúng ngày/.test(c)), 'chương trình gõ nhầm tháng (tuần 19 “18/11”): lấy theo kế hoạch năm và báo cô');
 }

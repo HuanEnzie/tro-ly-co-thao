@@ -428,7 +428,11 @@ export async function fillKhTuan(mau: ArrayBuffer, frame: WeekFrame, days: DayCo
     // khối cả tuần (ô gộp ở hàng đầu)
     if (first) {
       first = false;
-      const B = { ...WEEK_BLOCKS_KHUNG, ...blocks };
+      // ngày nghỉ lễ không có quan sát / dạo chơi: bỏ khỏi khung
+      const nghi = new Set(frame.days.filter(d => d.nghi).map(d => String(d.thu)));
+      const khungNt = WEEK_BLOCKS_KHUNG.ngoaiTroi.filter(l => !nghi.has(l.match(/^\+ Thứ (\d):/)?.[1] ?? ''))
+        .map(l => l.replace(/\((thứ \d(?:, thứ \d)*)\)/, (_, ds: string) => `(${ds.split(', ').filter(x => !nghi.has(x.slice(-1))).join(', ')})`));
+      const B = { ...WEEK_BLOCKS_KHUNG, ngoaiTroi: khungNt, ...blocks };
       const set = (i: number, lines: string[]) => {
         if (i < 0) return;
         const ps = parasOf(tcs[i]);
