@@ -72,7 +72,7 @@ export interface BoxOpt {
   fill?: string; line?: string; lw?: number; dash?: boolean;
   color?: string; size?: number; font?: string; bold?: boolean; align?: 'left' | 'center' | 'right'; valign?: 'top' | 'middle' | 'bottom';
   shape?: 'round' | 'rect' | 'oval' | 'pill' | 'star';
-  shadow?: boolean; outline?: string; margin?: number; transparency?: number;
+  shadow?: boolean; outline?: string; /** lề chữ hai bên, hoặc riêng bên trái khi chữ căn trái (inch) */ margin?: number; transparency?: number;
 }
 
 const shadow = (): PptxGenJS.ShadowProps => ({ type: 'outer', color: '000000', blur: 6, offset: 3, angle: 60, opacity: 0.25 });
@@ -104,6 +104,12 @@ export class Ctx {
     this.s.addShape(this.pres.ShapeType.ellipse, { x: 9.2, y: 5.9, w: 5.4, h: 3.4, fill: { color: C.soft }, line: { color: C.soft, width: 0 }, objectName: this.uniq('nen-doi2') });
   }
 
+  /** pptxgenjs nhận lề theo point, thứ tự trái, phải, dưới, trên */
+  private le(o: BoxOpt): [number, number, number, number] {
+    const m = (o.margin ?? 0) * 72;
+    return [m, o.align === 'left' ? Math.min(m, 4) : m, 0, 0];
+  }
+
   /** hộp chữ/hình có nền. text rỗng = chỉ hình */
   box(name: string, text: string | PptxGenJS.TextProps[], o: BoxOpt): string {
     const shape = o.shape ?? (o.fill || o.line ? 'round' : 'rect');
@@ -114,7 +120,7 @@ export class Ctx {
     const base: PptxGenJS.TextPropsOptions = {
       shape: prst, x: o.x, y: o.y, w: o.w, h: o.h,
       fontFace: font, fontSize: o.size ?? 20, color: o.color ?? C.ink, bold: o.bold ?? font === FONT_B,
-      align: o.align ?? 'center', valign: o.valign ?? 'middle', margin: o.margin ?? 0.05,
+      align: o.align ?? 'center', valign: o.valign ?? 'middle', margin: this.le(o),
       objectName: this.uniq(name),
     };
     if (prst === sh.roundRect) base.rectRadius = radius;

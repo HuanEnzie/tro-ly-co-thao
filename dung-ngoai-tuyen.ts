@@ -10,8 +10,7 @@ const CAN_NGAY = /^(soan-chu-de|khgd-nam)$/;
 const doc = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 
 /**
- * Khi build: viết sw.js từ src/sw.js với danh sách file của bản này; chèn src/khoi-dong.js vào hai trang;
- * báo trước cho trình duyệt các gói cần ngay để khỏi tải nối tiếp.
+ * Khi build: viết sw.js từ src/sw.js với danh sách file của bản này; chèn src/khoi-dong.js vào hai trang.
  */
 export function ngoaiTuyen(): Plugin {
   let base = '/';
@@ -21,13 +20,7 @@ export function ngoaiTuyen(): Plugin {
     configResolved(c) { base = c.base; },
     transformIndexHtml: {
       order: 'post',
-      handler: (_html, ctx) => {
-        const can = ctx.path.startsWith('/app/') ? Object.values(ctx.bundle ?? {}).filter(c => c.type === 'chunk' && CAN_NGAY.test(c.name)) : [];
-        return [
-          { tag: 'script', injectTo: 'head-prepend', children: doc('src/khoi-dong.js').replace(/^\/\/.*\n/gm, '').replace('__SW__', JSON.stringify(`${base}sw.js`)) },
-          ...can.map(c => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, fetchpriority: 'low', href: base + c.fileName }, injectTo: 'head' as const })),
-        ];
-      },
+      handler: () => [{ tag: 'script', injectTo: 'head-prepend', children: doc('src/khoi-dong.js').replace(/^\/\/.*\n/gm, '').replace('__SW__', JSON.stringify(`${base}sw.js`)) }],
     },
     generateBundle: {
       order: 'post',

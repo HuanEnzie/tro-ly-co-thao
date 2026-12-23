@@ -129,6 +129,13 @@ async function kiemXml(ten: string, buf: ArrayBuffer, rep: BuildReport, deck: De
   ok(!themeColors.some(laXanhDuong), `${ten}: bảng màu chủ đề không có xanh dương`);
   const rels = await Promise.all(files.filter(f => f.endsWith('.rels')).map(f => zip.file(f)!.async('string')));
   ok(!rels.some(r => /TargetMode="External"/.test(r) || /relationships\/hyperlink/.test(r)), `${ten}: không có siêu liên kết trong file`);
+  const media = files.filter(f => /^ppt\/media\/./.test(f)), can = new Set(rels.flatMap(r => [...r.matchAll(/Target="\.\.\/media\/([^"]+)"/g)].map(m => `ppt/media/${m[1]}`)));
+  ok([...can].every(f => zip.file(f)), `${ten}: mọi hình / nhạc được trỏ tới đều có trong file`);
+  const van = await Promise.all(media.map(f => zip.file(f)!.async('base64')));
+  ok(new Set(van).size === media.length, `${ten}: không chép lặp hình / nhạc (${media.length} file)`);
+  const cac = await Promise.all(slideFiles.map(f => zip.file(f)!.async('string')));
+  const le = cac.flatMap(s => [...s.matchAll(/name="(?:dieu|khen)\d"[\s\S]*?<a:bodyPr[^>]*? lIns="(\d+)"/g)].map(m => +m[1]));
+  ok(le.every(v => v >= 0.65 * 914400), `${ten}: chữ không nằm dưới số thứ tự / ngôi sao (${le.length} ô)`);
 
   const bad = { dupId: [] as string[], link: [] as string[], font: [] as string[], blue: [] as string[], click: [] as string[], music: [] as string[], eff: [] as string[], timing: [] as string[] };
   const fonts = new Set(['Segoe UI', 'Segoe UI Black']);
