@@ -34,7 +34,7 @@ function tinhKhung(W: number, H: number, phim: boolean, le = 0): Khung {
   const U = doc ? min(W / 1080, H / 1840) : min(W / 1920, H / 1080);
   const X = W / U / 2, Y = H / U / 2;
   if (doc) return { X, Y, U, W, H, doc, S: [0, phim ? 0 : -0.2 * Y], sk: 0.97, to: [0, phim ? 190 : -Y + 1000 + (Y - 960) * 0.45, 0.8 + (Y - 920) * 0.0005], tit: { x: 0, y: phim ? -Y + 420 : -Y + 322 + (Y - 960) * 0.2, co: 160, giua: true } };
-  return { X, Y, U, W, H, doc, S: [phim ? 0 : 372, 0], sk: phim ? 1.12 : 0.94, to: [512, phim ? 0 : 4, 0.9], tit: { x: phim ? -810 : max(-X + le * 2 * X, -1010) + 6, y: phim ? -50 : -150, co: 178, giua: false } };
+  return { X, Y, U, W, H, doc, S: [phim ? 0 : 372, 0], sk: phim ? 1.12 : 0.94, to: [512, phim ? 0 : 4, 0.9], tit: { x: phim ? -810 : max(-X + le * 2 * X, -1290) + 6, y: phim ? -50 : -150, co: 178, giua: false } };
 }
 
 function chu(k: C, t: string, x: number, y: number, co: number, wt = 600, col = MAU.chu, align: CanvasTextAlign = 'left', font = THAN, ls = -0.03) {
