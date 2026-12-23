@@ -122,7 +122,7 @@ export default function DocPanel() {
       <header>
         {t && <FileIcon loai={t.loai} size={30} />}
         {doi === null
-          ? <div className="xem-ten">{t ? <button className="doi-ten" onClick={() => { setMsg(''); setDoi(ten.replace(/\.[a-z0-9]+$/i, '')); }} title="Đổi tên file" aria-label={`Đổi tên ${ten}`}><b>{ten}</b><Icon id="soan" size={16} /></button> : <b>{mat ? 'Không thấy file' : 'Đang mở…'}</b>}{msg && <span role="status">{msg}</span>}</div>
+          ? <div className="xem-ten">{t ? <button className="doi-ten" onClick={() => { setMsg(''); setDoi(ten.replace(/\.[a-z0-9]+$/i, '')); }} title="Đổi tên file" aria-label={`Đổi tên ${ten}`}><b>{ten}</b><Icon id="cong-cu" size={16} /></button> : <b>{mat ? 'Không thấy file' : 'Đang mở…'}</b>}{msg && <span role="status">{msg}</span>}</div>
           : <form className="xem-ten sua-ten" onSubmit={e => { e.preventDefault(); void xongTen(); }}><input autoFocus value={doi} onChange={e => setDoi(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); setDoi(null); setMsg(''); } }} aria-label="Tên file" /><button className="btn nho primary">Lưu tên</button>{msg && <span role="alert">{msg}</span>}</form>}
         {!hep && doi === null && nut}
         <button className="nut-o" onClick={dongFile} aria-label="Đóng file"><Icon id="dong" /></button>

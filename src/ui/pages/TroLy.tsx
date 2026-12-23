@@ -5,7 +5,7 @@ import { dongMoi, useChat, type Kem } from '../chat';
 import FileIcon, { kieuTuTen } from '../FileIcon';
 import { Icon } from '../Icons';
 import { kieuCuon } from '../lop';
-import Md from '../Md';
+import Md, { boMa } from '../Md';
 import { href, moFile, ROUTES, useMedia, useXem, type RouteId } from '../router';
 import { useSession } from '../session';
 import Tuan from './Tuan';
@@ -215,9 +215,9 @@ export default function TroLy() {
                 {t.files.map(f => <button key={f.id} className="kem" onClick={() => moFile(f.id)}><FileIcon loai={kieuTuTen(f.ten)} size={20} /><span>{f.ten}</span></button>)}
               </div>
             ) : t.kind === 'em' ? (
-              <div key={i} className="em"><Md text={t.text} />{!(c.busy && i === tin.length - 1) && <Chep text={t.text} />}</div>
+              <div key={i} className="em"><Md text={boMa(t.text)} />{!(c.busy && i === tin.length - 1) && <Chep text={boMa(t.text)} />}</div>
             ) : <BuocView key={i} buoc={t.buoc} dangChay={c.busy && i === tin.length - 1} />)}
-            {c.viet && <div className="em dang-viet"><Md text={c.viet} /></div>}
+            {c.viet && <div className="em dang-viet"><Md text={boMa(c.viet)} /></div>}
             {c.busy && !c.viet && <p className="dang-nghi" role="status"><i aria-hidden="true" />{c.status || 'Đang nghĩ…'}</p>}
             {c.cho && <div className="co cho"><p>{c.cho.text || c.cho.kem.map(k => k.ten).join(', ')}</p><span>Em làm ngay sau việc này. <button onClick={c.boCho}>Bỏ tin này</button></span></div>}
             {doDang && <div className="bao"><span>Việc này đang dở.</span><button className="btn nho" onClick={c.lamTiep}><Icon id="lai" size={16} />Làm tiếp</button></div>}

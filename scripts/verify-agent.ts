@@ -5,6 +5,7 @@
  */
 import type { ChatContent, ChatPart } from '../src/kho/db';
 import type { Program } from '../src/engine/types';
+import { boMa } from '../src/ui/Md';
 
 let failed = 0;
 const ok = (c: unknown, m: string) => { if (!c) { failed++; console.log(`✘ ${m}`); } else console.log(`✔ ${m}`); };
@@ -145,6 +146,9 @@ const o = (g: string) => api.OPTIONS(new Request('http://x', { headers: { origin
 ok(o('https://a.vn') === 'https://a.vn' && o('https://b.vn') === null, 'tên miền lạ không được gọi');
 console.error = im; globalThis.fetch = that;
 ok(new LoiTam('x') instanceof Error, 'lỗi tạm thời là Error thường, màn hình cũ vẫn đọc được');
+
+// ---- mã file nội bộ không hiện ra cho cô ----
+for (const [vao, ra] of [['file `a.docx` (id: `my0h82lqkjbm0`) theo', 'file `a.docx` theo'], ['file (id: my0h82lqkjbm0).', 'file.'], ['đang chạy (id: my0', 'đang chạy'], ['xem [id: my0h82lqkjbm0] nhé', 'xem nhé'], ['Trẻ (ID bài) hát (2 lần)', 'Trẻ (ID bài) hát (2 lần)']]) ok(boMa(vao) === ra, `bỏ mã file: “${vao}” thành “${boMa(vao)}”`);
 
 console.log(failed ? `\n${failed} kiểm tra chưa đạt.` : '\nTất cả kiểm tra đều đạt.');
 process.exit(failed ? 1 : 0);

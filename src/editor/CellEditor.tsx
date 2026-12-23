@@ -78,6 +78,7 @@ export default function CellEditor({ data, fileName, onChange, highlights, focus
   // mở ô: tới đúng dòng cô vừa bấm; đóng ô: con trỏ về lại ô đó trong file
   const chuot = useMedia('(pointer: fine)'), hep = useMedia('(max-width: 900px)');
   const [oNap, setONap] = useState<EditableCell | null>(null); // ô mà `items` đang chứa
+  const [moTrong, setMoTrong] = useState<ReadonlySet<number>>(new Set()); // dòng trống (theo số dòng gốc) đang mở ra; còn lại gom thành một nút
   const dongDau = useRef<number | undefined>(undefined);
   const oCuoi = useRef('');
   useEffect(() => {
@@ -88,7 +89,7 @@ export default function CellEditor({ data, fileName, onChange, highlights, focus
     }
     oCuoi.current = `${oNap.tbl}/${oNap.row}/${oNap.cell}`;
     const i = oNap.paras.findIndex(p => p.docPara === dongDau.current);
-    const l = dsRef.current, o = i >= 0 ? l?.querySelectorAll('textarea')[i] : undefined;
+    const l = dsRef.current, o = i >= 0 ? l?.querySelector<HTMLElement>(`textarea[data-dong="${i}"]`) : undefined;
     if (l && o) l.scrollTop += o.getBoundingClientRect().top - l.getBoundingClientRect().top - 12;
     if (o && chuot) o.focus({ preventScroll: true }); else phieu.current?.focus({ preventScroll: true });
   }, [oNap]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -96,6 +97,10 @@ export default function CellEditor({ data, fileName, onChange, highlights, focus
   // nạp danh sách đoạn khi mở ô (hoặc sau khi lưu); ô đang sửa dở lần trước thì lấy lại đúng chữ cô đã gõ
   useEffect(() => {
     setONap(cell);
+    // bấm trúng một dòng trống thì mở sẵn cụm dòng trống đó
+    const i0 = cell?.paras.findIndex(p => p.docPara === dongDau.current) ?? -1, mo = new Set<number>();
+    if (cell && i0 >= 0) for (const b of [-1, 1]) for (let i = i0; cell.paras[i] && !cell.paras[i].text.trim(); i += b) mo.add(i);
+    setMoTrong(mo);
     const d = cell && khoaRef.current ? load<Do>(K_DO) : null;
     const dung = d && d.khoa === khoaRef.current?.() && cungO(d.o, cell) && d.goc === JSON.stringify(cell!.paras.map(p => p.text)) ? d.ds : null;
     setItems(cell ? (dung ?? cell.paras.map((p, i) => ({ orig: i as number | null, text: p.text }))).map(x => ({ ...x, id: nextId.current++ })) : []);
@@ -180,6 +185,17 @@ export default function CellEditor({ data, fileName, onChange, highlights, focus
   });
   const del = (id: number) => setItems(a => a.filter(x => x.id !== id));
 
+  /** từ 3 dòng trống liền nhau (dòng căn hàng cô với trẻ) thì gom lại, khỏi phải kéo qua hàng chục khung trống */
+  const nhom = useMemo(() => {
+    const out: (Item & { i: number } | { gom: number[]; id: number })[] = [];
+    for (let i = 0; i < items.length; i++) {
+      const g: number[] = [];
+      for (let k = i; k < items.length; k++) { const o = items[k].orig; if (o === null || items[k].text.trim() || origTexts[o]?.trim() || moTrong.has(o)) break; g.push(o); }
+      if (g.length >= 3) { out.push({ gom: g, id: items[i].id }); i += g.length - 1; } else out.push({ ...items[i], i });
+    }
+    return out;
+  }, [items, origTexts, moTrong]);
+
   const download = () => saveBlob(current, editedName(fileName));
   const toWord = () => { saveBlob(current, editedName(fileName)); setMsg('Đã tải file. Mở file vừa tải bằng Word để chỉnh định dạng; xong thì tải lên lại để soát.'); };
 
@@ -225,21 +241,24 @@ export default function CellEditor({ data, fileName, onChange, highlights, focus
               {msg && <p className={`ce-msg ${/^Chưa/.test(msg) ? 'ce-hong' : ''}`} role="status">{msg}</p>}
               <div className="ce-list" ref={dsRef}>
                 <button type="button" className="ce-add" onClick={() => addAfter(null)}>Thêm dòng ở đầu</button>
-                {items.map((it, i) => (
+                {nhom.map(it => 'gom' in it ? (
+                  <button key={`g${it.id}`} type="button" className="ce-gom" onClick={() => setMoTrong(a => new Set([...a, ...it.gom]))}>{it.gom.length} dòng trống để căn hàng<span>Mở ra</span></button>
+                ) : (
                   <div key={it.id} className={`ce-item ${it.orig === null ? 'ce-new' : it.text !== origTexts[it.orig] ? 'ce-chg' : ''}`}>
-                    <span className="ce-no">{i + 1}</span>
+                    <span className="ce-no">{it.i + 1}</span>
                     <textarea
+                      data-dong={it.orig ?? undefined}
                       value={it.text}
                       rows={Math.max(1, Math.min(8, Math.ceil(it.text.length / 34) + it.text.split('\n').length - 1))}
                       placeholder="(dòng trống)"
                       onChange={e => setText(it.id, e.target.value)}
-                      aria-label={`Dòng ${i + 1}`}
+                      aria-label={`Dòng ${it.i + 1}`}
                       spellCheck
                       lang="vi"
                     />
                     <div className="ce-ops">
-                      <button type="button" onClick={() => addAfter(it.id)} aria-label={`Thêm dòng sau dòng ${i + 1}`} title="Thêm dòng bên dưới"><Icon id="them" size={18} /></button>
-                      <button type="button" onClick={() => del(it.id)} aria-label={`Xoá dòng ${i + 1}`} title="Xoá dòng"><Icon id="xoa" size={18} /></button>
+                      <button type="button" onClick={() => addAfter(it.id)} aria-label={`Thêm dòng sau dòng ${it.i + 1}`} title="Thêm dòng bên dưới"><Icon id="them" size={18} /></button>
+                      <button type="button" onClick={() => del(it.id)} aria-label={`Xoá dòng ${it.i + 1}`} title="Xoá dòng"><Icon id="xoa" size={18} /></button>
                     </div>
                   </div>
                 ))}

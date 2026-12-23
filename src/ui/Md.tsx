@@ -18,6 +18,9 @@ export function inline(s: string): ReactNode[] {
   });
 }
 
+/** bỏ mã file nội bộ trợ lý lỡ nhắc tới, vd “(id: my0h82lqkjbm0)”, kể cả lúc chữ đang chạy dở */
+export const boMa = (s: string) => s.replace(/\s*[([][*`]*(?:mã |file )?id[*`]*\s*:?\s*[*`]*[a-z0-9]{8,20}[*`]*[)\]]/gi, '').replace(/\s*[([][*`]*id[*`]*\s*:[\s*`a-z0-9]{0,24}$/i, '');
+
 const BULLET = /^(\s*)([-*+•]|\d+[.)])\s+(.*)$/;
 interface Li { text: string; ordered: boolean; kids: Li[] }
 
