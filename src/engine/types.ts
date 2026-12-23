@@ -36,6 +36,8 @@ export interface Section {
   cb: string[];
   co: string[];
   tre: string[];
+  /** tre[i] nằm ngang co[ghep[i]] (đo theo mặt giấy); dòng trống là null */
+  ghep?: (number | null)[];
 }
 
 export interface DayPlan {

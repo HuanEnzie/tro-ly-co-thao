@@ -21,6 +21,7 @@ export interface ComposeRequest {
 export interface LessonStep {
   phan: string;     // tiêu đề phần (in đậm), vd "2. HĐ 2: Bài mới:", "a. Khởi động"
   co: string[];
+  /** câu trẻ ngang co[i]; nhiều câu cùng chỗ thì ngăn bằng xuống dòng */
   tre: string[];
 }
 

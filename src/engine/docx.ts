@@ -3,13 +3,19 @@
  * Chỉ đọc chữ và cấu trúc bảng (ô gộp dọc/ngang); định dạng chữ không cần cho việc soát.
  */
 import JSZip from 'jszip';
+import { alignmentMap } from './align';
 
 export interface Cell {
   lines: string[];                       // mỗi đoạn trong ô là 1 dòng (giữ cả dòng trống)
   vMerge: null | 'restart' | 'continue'; // ô gộp dọc
   span: number;                          // gộp ngang (gridSpan)
+  doan?: number[];                       // dòng bắt đầu của từng đoạn (đoạn có xuống dòng tay chiếm nhiều dòng)
 }
-export interface Row { cells: Cell[] }
+export interface Row {
+  cells: Cell[];
+  /** KH ngày: dòng thứ i của cột trẻ nằm ngang dòng nào của cột cô (đo theo mặt giấy; dòng trống: null) */
+  ghep?: (number | null)[];
+}
 export interface Table { rows: Row[] }
 export type Block = { t: 'p'; text: string } | { t: 'tbl'; tbl: Table };
 export interface DocModel {
@@ -75,16 +81,29 @@ function parseTable(xml: string): Table {
       const pr = firstP >= 0 ? tc.inner.slice(0, firstP) : tc.inner;
       const vm = pr.match(/<w:vMerge(?:\s+w:val="(\w+)")?\s*\/>/);
       const span = +(pr.match(/<w:gridSpan\s+w:val="(\d+)"/)?.[1] ?? 1);
-      const lines: string[] = [];
+      const lines: string[] = [], doan: number[] = [];
       for (const ch of children(tc.inner, ['p', 'tbl'])) {
-        if (ch.tag === 'p') lines.push(...paraText(ch.inner).split('\n'));
+        if (ch.tag === 'p') { doan.push(lines.length); lines.push(...paraText(ch.inner).split('\n')); }
         else for (const r of parseTable(ch.inner).rows) for (const c of r.cells) lines.push(...c.lines);
       }
-      cells.push({ lines, vMerge: vm ? (vm[1] === 'restart' ? 'restart' : 'continue') : null, span });
+      cells.push({ lines, vMerge: vm ? (vm[1] === 'restart' ? 'restart' : 'continue') : null, span, doan });
     }
     rows.push({ cells });
   }
   return { rows };
+}
+
+/** ghi cho từng hàng KH ngày: câu của trẻ nằm ngang câu nào của cô (hai cột chỉ căn nhau bằng dòng trống nên phải đo) */
+function ghiGhep(tables: Table[], xml: string, styles: string | undefined) {
+  for (const p of alignmentMap(xml, { styles }).pairs) {
+    const row = tables[p.table]?.rows[p.row];
+    const co = row?.cells[p.coCi], tre = row?.cells[p.treCi];
+    const i = tre?.doan?.[p.trePara], k = co?.doan?.[p.coPara];
+    if (!row || !tre || i == null || k == null) continue;
+    row.ghep ??= tre.lines.map(() => null);
+    const het = tre.doan![p.trePara + 1] ?? tre.lines.length;
+    for (let j = i; j < het; j++) if (tre.lines[j].trim()) row.ghep[j] = k;
+  }
 }
 
 export async function readDocx(data: ArrayBuffer | Uint8Array): Promise<DocModel> {
@@ -98,11 +117,13 @@ export async function readDocx(data: ArrayBuffer | Uint8Array): Promise<DocModel
     if (ch.tag === 'p') blocks.push({ t: 'p', text: paraText(ch.inner) });
     else blocks.push({ t: 'tbl', tbl: parseTable(ch.inner) });
   }
+  const tables = blocks.filter((b): b is { t: 'tbl'; tbl: Table } => b.t === 'tbl').map(b => b.tbl);
+  if (/hoạt động của trẻ/i.test(tables.map(t => t.rows.slice(0, 2).flatMap(r => r.cells.map(c => c.lines.join(' '))).join(' ')).join(' ').replace(/\s+/g, ' '))) ghiGhep(tables, xml, await zip.file('word/styles.xml')?.async('string'));
   const pg = body.match(/<w:pgSz\b[^>]*?w:w="(\d+)"[^>]*?w:h="(\d+)"/);
   return {
     blocks,
     paras: blocks.filter((b): b is { t: 'p'; text: string } => b.t === 'p').map(b => b.text),
-    tables: blocks.filter((b): b is { t: 'tbl'; tbl: Table } => b.t === 'tbl').map(b => b.tbl),
+    tables,
     page: pg ? { w: +pg[1], h: +pg[2] } : null,
   };
 }

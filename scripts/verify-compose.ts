@@ -82,10 +82,11 @@ async function kiemCanHang(ten: string, docx: ArrayBuffer) {
   const x = await readXml(docx);
   let n = 0;
   const lech: string[] = [];
+  // giáo án cũ có chỗ 2 câu trẻ cùng ngang một câu dài của cô: câu thứ hai nằm ngay dưới câu thứ nhất
   for (const r of layoutRows(x.document, { styles: x.styles })) for (const t of r.tre.paras) {
     if (t.blank) continue;
     n++;
-    if (!r.co.paras.some(c => !c.blank && Math.abs(firstTop(c) - firstTop(t)) <= c.lineH * 0.55)) lech.push(`${r.label}: ${t.text}`);
+    if (!r.co.paras.some(c => !c.blank && (Math.abs(firstTop(c) - firstTop(t)) <= c.lineH * 0.55 || (r.tre.paras[t.idx - 1]?.blank === false && firstTop(t) > firstTop(c) && firstTop(t) < firstTop(c) + c.lines * c.lineH + 2)))) lech.push(`${r.label}: ${t.text}`);
   }
   ok(n > 20 && !lech.length, `${ten}: ${n} câu trẻ đều ngang câu của cô${lech.length ? ` — lệch ${lech.length}: ${lech.slice(0, 4).join(' | ')}` : ''}`);
 }
@@ -111,6 +112,22 @@ ok(rep13.parsed.days.every(d => /vệ sinh/i.test(d.col0.join(' ')) && /trả tr
   const same = rep12.parsed.days.every((d, i) => chu(d.sang.co) === chu(orig.parsed.days[i].sang.co) && JSON.stringify(ne(d.sang.md)) === JSON.stringify(ne(orig.parsed.days[i].sang.md)));
   ok(same, 'chép lại tuần 12 từ chính giáo án tuần 12: câu cô và mục đích yêu cầu buổi sáng giống từng chữ');
   ok(nang(rep12).length === 0, `chép lại tuần 12: không lỗi nặng (${cnt(rep12)}; bản gốc ${cnt(orig)})`);
+  // câu của trẻ: giữ đủ từng câu và vẫn nằm ngang đúng câu cô như giáo án cũ (trừ HĐ 3 được tách dòng)
+  let mat = 0, tong = 0, lech = 0;
+  rep12.parsed.days.forEach((d, i) => (['sang', 'chieu'] as const).forEach(b => {
+    const cu = orig.parsed.days[i][b], moi = d[b];
+    const demMoi = ne(moi.tre).map(x => chu([x]));
+    for (const c of ne(cu.tre).map(x => chu([x]))) { tong++; const at = demMoi.indexOf(c); if (at < 0) mat++; else demMoi.splice(at, 1); }
+    const cap = (s: typeof cu) => s.tre.flatMap((t, j) => { const k = s.ghep?.[j]; return t.trim() && k != null && !/^\d\s*\.|^[a-e]\s*\./.test(s.co[k].trim()) && s.co[k].trim() ? [`${chu([s.co[k]])}|${chu([t])}`] : []; });
+    const het = cu.co.findIndex(l => /^3\s*\.\s*HĐ\s*3/i.test(l.trim()));
+    const cuTruoc = cap({ ...cu, ghep: cu.ghep?.map(k => (k != null && het >= 0 && k >= het ? null : k)) }), m = cap(moi);
+    for (const c of cuTruoc) { const at = m.indexOf(c); if (at < 0) lech++; else m.splice(at, 1); }
+  }));
+  ok(tong > 80 && mat === 0, `chép lại tuần 12: đủ ${tong} câu của trẻ, không rơi câu nào (thiếu ${mat})`);
+  ok(lech <= tong * 0.05, `chép lại tuần 12: câu trẻ vẫn ngang đúng câu cô (lệch ${lech}/${tong})`);
+  ok(orig.parsed.days.every(d => ne(d.chieu.tre).length < ne(d.sang.tre).length), 'tách cột trẻ sáng / chiều theo chỗ nằm ngang, câu buổi sáng không lẫn sang chiều');
+  const s5 = orig.parsed.days[3].chieu; // giáo án này bị trôi hàng ở thứ năm: 20 ý của cô, 20 câu của trẻ
+  ok(ne(s5.tre).length === ne(s5.co).filter(l => !/^[12]\s*\./.test(l.trim())).length && /trò chuyện/i.test(ne(s5.tre)[0]), 'giáo án cũ bị trôi hàng nhưng đủ số câu: ghép câu thứ mấy với ý thứ mấy');
   ok(r12.nguon.khung === 0 && r12.nguon.ai === 0, 'tuần 12 có đủ giáo án cũ nên không phải dùng AI hay khung');
 }
 

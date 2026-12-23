@@ -137,16 +137,19 @@ export function tachKetThuc(steps: LessonStep[]): LessonStep[] {
   return steps.map(s => {
     const m = s.phan.match(RE_KET_THUC);
     if (!m) return s;
-    const goc = [...(m[1].trim() ? [{ co: m[1].trim(), tre: '' }] : []), ...s.co.map((co, i) => ({ co, tre: s.tre[i] ?? '' }))];
+    const goc = [...(m[1].trim() ? [{ co: m[1].trim(), tre: s.co.length ? '' : s.tre.filter(Boolean).join('\n') }] : []), ...s.co.map((co, i) => ({ co, tre: s.tre[i] ?? '' }))];
+    if (!goc.length) return { ...s, phan: '3. HĐ 3: Kết thúc:' };
     const co: string[] = [], tre: string[] = [];
     for (const g of goc) {
       const y = g.co.replace(/^[-+*•]\s*/, '').split(/;\s*|(?<=[.!])\s+(?=\p{Lu})|,\s*(?=(?:cho trẻ |trẻ )?(?:hát|ra (?:sân |ngoài )?(?:chơi|dạo chơi)|chuyển hoạt động))/u).map(x => x.trim()).filter(Boolean);
       const dong = y.map(x => `- ${x[0].toUpperCase()}${x.slice(1)}`);
       const t = dong.map(suggestTre);
-      if (g.tre) {                                     // câu trẻ có sẵn: đặt cạnh ý cùng loại (ra chơi / hát), không có thì cạnh ý đầu
-        const loai = norm(g.tre).match(/ra (?:sân )?chơi|ra ngoài|hát/)?.[0];
-        const at = loai ? dong.findIndex(x => norm(x).includes(loai) || (loai !== 'hát' && /chuyển hoạt động/i.test(x))) : 0;
-        t[Math.max(at, 0)] = g.tre;
+      const coSan = new Set<number>();
+      for (const cau of g.tre.split('\n').filter(Boolean)) { // câu trẻ có sẵn: đặt cạnh ý cùng loại (ra chơi / hát), không có thì cạnh ý đầu
+        const loai = norm(cau).match(/ra (?:sân )?chơi|ra ngoài|hát/)?.[0];
+        const at = Math.max(0, loai ? dong.findIndex(x => norm(x).includes(loai) || (loai !== 'hát' && /chuyển hoạt động/i.test(x))) : 0);
+        t[at] = coSan.has(at) ? `${t[at]}\n${cau}` : cau;
+        coSan.add(at);
       }
       co.push(...dong); tre.push(...t);
     }

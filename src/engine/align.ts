@@ -344,6 +344,8 @@ export type { PairRow };
 // ======================================================================================
 export interface AlignPair {
   table: number; row: number;
+  coCi: number; treCi: number; // ô thứ mấy trong hàng
+  trePara: number;     // chỉ số đoạn trẻ trong ô (tính cả đoạn rỗng)
   treOrd: number;      // đoạn trẻ có chữ thứ mấy trong ô (từ 0)
   coPara: number;      // đoạn cô (chỉ số tuyệt đối trong ô, tính cả đoạn rỗng)
   coLine: number;      // dòng thứ mấy của đoạn cô (từ 0); có thể >= số dòng nếu trẻ nằm dưới hết chữ của cô
@@ -373,13 +375,14 @@ function pairsOfRow(r: PairRow): AlignPair[] {
     const last = co[co.length - 1];
     const lastBottom = lastTextBottom(co);
     let pair: AlignPair;
+    const chung = { table: r.table, row: r.row, coCi: r.coCi, treCi: r.treCi, trePara: tp.idx };
     if (best && best.d <= tolOf(co[best.k]) + 1e-6) {
-      pair = { table: r.table, row: r.row, treOrd: ord, coPara: best.k, coLine: best.i, beyond: false, coLines: co[best.k].lines, dy: T - lineTop(co[best.k], best.i), treText: tp.text, coText: co[best.k].text };
+      pair = { ...chung, treOrd: ord, coPara: best.k, coLine: best.i, beyond: false, coLines: co[best.k].lines, dy: T - lineTop(co[best.k], best.i), treText: tp.text, coText: co[best.k].text };
     } else if (T >= lastBottom - tolOf(last)) {
       const i = last.lines + Math.round((T - lastBottom) / last.lineH);
-      pair = { table: r.table, row: r.row, treOrd: ord, coPara: last.idx, coLine: i, beyond: true, coLines: last.lines, dy: T - lineTop(last, i), treText: tp.text, coText: last.text };
+      pair = { ...chung, treOrd: ord, coPara: last.idx, coLine: i, beyond: true, coLines: last.lines, dy: T - lineTop(last, i), treText: tp.text, coText: last.text };
     } else {
-      pair = { table: r.table, row: r.row, treOrd: ord, coPara: best!.k, coLine: best!.i, beyond: false, coLines: co[best!.k].lines, dy: T - lineTop(co[best!.k], best!.i), treText: tp.text, coText: co[best!.k].text };
+      pair = { ...chung, treOrd: ord, coPara: best!.k, coLine: best!.i, beyond: false, coLines: co[best!.k].lines, dy: T - lineTop(co[best!.k], best!.i), treText: tp.text, coText: co[best!.k].text };
     }
     out.push(pair);
     ord++;

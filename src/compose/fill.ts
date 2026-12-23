@@ -191,8 +191,8 @@ function protosOf(row: XEl): Protos {
   };
 }
 
-/** co[i] ↔ tre[i]: câu trẻ (hoặc không có) ngang đoạn thứ i của cô */
-interface Cols { c0: XEl[]; md: XEl[]; cb: XEl[]; co: XEl[]; tre: (XEl | null)[] }
+/** co[i] ↔ tre[i]: các câu trẻ (hoặc không có) ngang đoạn thứ i của cô */
+interface Cols { c0: XEl[]; md: XEl[]; cb: XEl[]; co: XEl[]; tre: XEl[][] }
 /** chiều cao một đoạn khi nằm ở cột thứ ci (điểm) */
 type Do = (ci: number, p: XEl) => number;
 
@@ -210,13 +210,13 @@ function slotCols(pr: Protos, frame: SlotFrame, bai: LessonDraft | null): Cols {
   }
   const md = (bai?.md ?? []).map(l => para(pr.md.p, l));
   const cb = (bai?.cb ?? []).map(l => para(/^\*/.test(l) ? pr.cb.head : pr.cb.p, l));
-  const co: XEl[] = [], tre: (XEl | null)[] = [];
+  const co: XEl[] = [], tre: XEl[][] = [];
   for (const s of bai?.steps ?? []) {
-    if (s.phan) { co.push(para(pr.co.head, s.phan)); tre.push(null); }
+    if (s.phan) { co.push(para(pr.co.head, s.phan)); tre.push([]); }
     const n = Math.max(s.co.length, s.tre.length);
     for (let i = 0; i < n; i++) {
       co.push(s.co[i] ? para(pr.co.p, s.co[i]) : para(pr.co.blank, ''));
-      tre.push(s.tre[i] ? para(pr.tre.p, s.tre[i]) : null);
+      tre.push((s.tre[i] ?? '').split('\n').filter(l => l.trim()).map(l => para(pr.tre.p, l)));
     }
   }
   return { c0, md, cb, co, tre };
@@ -253,7 +253,7 @@ function fillDayRow(row: XEl, pr: Protos, day: DayContent, cao: Do): void {
   const khoi = (c: Cols) => {
     const muc: number[] = []; // mức của từng đoạn cô
     c.co.forEach(p => { muc.push(y[3]); them(3, p); });
-    c.tre.forEach((p, i) => { if (p) { xuong(4, muc[i]); them(4, p); } });
+    c.tre.forEach((ps, i) => { if (ps.length) { xuong(4, muc[i]); ps.forEach(p => them(4, p)); } });
     [c.c0, c.md, c.cb].forEach((ps, ci) => ps.forEach(p => them(ci, p)));
   };
   khoi(S);
