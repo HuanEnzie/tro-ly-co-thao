@@ -1,4 +1,5 @@
 import react from '@vitejs/plugin-react';
+import { gonManifest, ngoaiTuyen } from './dung-ngoai-tuyen';
 import { defineConfig, loadEnv, Plugin, ViteDevServer } from 'vite';
 
 /** chạy hàm Vercel trong api/*.ts khi dev (npm run dev), để không cần `vercel dev` */
@@ -37,7 +38,7 @@ export default defineConfig(({ mode }) => {
   Object.assign(process.env, loadEnv(mode, process.cwd(), '')); // .env.local -> process.env cho api/
   // GitHub Pages phục vụ trang ở /<tên repo>/ ; dev và Vercel ở gốc /
   return {
-    base: process.env.VITE_BASE || '/', plugins: [react(), devApi()], cacheDir: process.env.VITE_CACHE || 'node_modules/.vite',
+    base: process.env.VITE_BASE || '/', plugins: [react(), devApi(), gonManifest(), ngoaiTuyen()], cacheDir: process.env.VITE_CACHE || 'node_modules/.vite',
     // hai trang: trang chủ ở gốc, app ở /app/
     build: { rollupOptions: { input: { home: 'index.html', app: 'app/index.html' } } },
   };

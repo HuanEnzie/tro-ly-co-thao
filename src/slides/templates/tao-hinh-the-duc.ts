@@ -57,7 +57,7 @@ export function theDuc(c: Ctx, d: TheDuc): void {
     c.add({ n: `be${i}`, e: 'pop', d: 1300 + i * 70, t: 350 });
   });
   const cx = d.doiHinh === 'vong-tron' ? bx + bw / 2 - 0.3 : bx + bw / 2 - 0.3;
-  const cy = d.doiHinh === 'hang-doc' ? by + bh * 0.5 : d.doiHinh === 'vong-tron' ? by + bh / 2 - 0.3 : by + bh - 0.75;
+  const cy = d.doiHinh === 'hang-doc' ? by + bh * 0.5 : d.doiHinh === 'vong-tron' ? by + bh / 2 - 0.3 : by + bh - 1.02;
   c.box('co', '', { x: d.doiHinh === 'hang-doc' ? bx + bw - 1.0 : cx, y: cy, w: 0.6, h: 0.6, shape: 'star', fill: C.yellow, line: C.gold, lw: 2 });
   c.box('co-nhan', 'Cô', { x: d.doiHinh === 'hang-doc' ? bx + bw - 1.2 : cx - 0.2, y: cy + 0.6, w: 1.0, h: 0.35, size: 15, color: C.brown, bold: true });
   c.add({ n: 'co', e: 'spin', d: 1300 + n * 70, t: 500 }, { n: 'co-nhan', e: 'fade', d: 1500 + n * 70, t: 400 });

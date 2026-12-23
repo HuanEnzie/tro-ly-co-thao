@@ -1,23 +1,18 @@
 {
+  "id": "./",
   "name": "Trợ lý cô Thảo",
   "short_name": "Trợ lý",
+  "description": "Soạn kế hoạch, soát giáo án, làm slide và bảng đánh giá",
   "lang": "vi",
   "start_url": "app/",
-  "scope": ".",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#ffffff",
   "icons": [
-    {
-      "src": "img/apple-touch-icon.png",
-      "sizes": "180x180",
-      "type": "image/png"
-    },
-    {
-      "src": "img/tro-ly-avatar.webp",
-      "sizes": "any",
-      "type": "image/webp"
-    }
-  ],
-  "id": "./"
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "img/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
 }

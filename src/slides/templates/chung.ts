@@ -40,7 +40,7 @@ export function thoaThuan(c: Ctx, d: ThoaThuan): void {
   const y0 = 1.75;
   for (let i = 0; i < n; i++) {
     const y = y0 + i * (rh + gap);
-    c.box(`dieu${i}`, d.cacDieu[i], { x: 1.7, y, w: 9.9, h: rh, fill: C.white, line: PAL[i % PAL.length], lw: 4, shadow: true, size: autoSize(d.cacDieu[i], 8.9, rh - 0.1, 28, 14), color: C.ink, align: 'left', margin: 0.6 });
+    c.box(`dieu${i}`, d.cacDieu[i], { x: 1.7, y, w: 9.9, h: rh, fill: C.white, line: PAL[i % PAL.length], lw: 4, shadow: true, size: autoSize(d.cacDieu[i], 8.9, rh - 0.1, 28, 14), color: C.ink, align: 'left', margin: 0.7 });
     c.box(`so${i}`, [{ text: String(i + 1), options: { fontFace: FONT, fontSize: 28, color: C.white } }], { x: 1.45, y: y + rh / 2 - 0.4, w: 0.8, h: 0.8, shape: 'oval', fill: PAL[i % PAL.length], line: C.white, lw: 3, font: FONT });
     c.add({ n: `dieu${i}`, e: 'flyR', t: 600, c: true }, { n: `so${i}`, e: 'pop', t: 500 });
   }
@@ -50,13 +50,13 @@ export function thoaThuan(c: Ctx, d: ThoaThuan): void {
 export function gioiThieu(c: Ctx, d: GioiThieu): void {
   c.bg();
   const hasImg = !!d.hinh;
-  const tw = hasImg ? 6.6 : 11.0;
+  const tw = hasImg ? 6.6 : 11.0, giua = 0.7 + (hasImg ? 7.0 : 11.9) / 2;
   c.box('card', '', { x: 0.7, y: 1.2, w: hasImg ? 7.0 : 11.9, h: 5.6, fill: C.white, line: C.gold, lw: 5, shadow: true, transparency: 6 });
   c.add({ n: 'card', e: 'zoom', d: 0, t: 600 });
-  c.text('title', rainbow(d.tieuDe, autoSize(d.tieuDe, tw, 2.6, 54, 24, true), [C.red, C.green, C.purple, C.orange]), { x: 0.9, y: 1.8, w: tw, h: 2.8, font: FONT, align: 'center' });
+  c.text('title', rainbow(d.tieuDe, autoSize(d.tieuDe, tw, 2.6, 54, 24, true), [C.red, C.green, C.purple, C.orange]), { x: giua - tw / 2, y: 1.8, w: tw, h: 2.8, font: FONT, align: 'center' });
   c.add({ n: 'title', e: 'pop', d: 500, t: 800, l: 'pulse', lo: { amp: 104000, t: 1000 } });
   if (d.phuDe) {
-    c.box('phude', d.phuDe, { x: 1.1, y: 4.8, w: tw - 0.4, h: 1.3, fill: C.soft, shape: 'pill', size: autoSize(d.phuDe, tw - 1.0, 1.1, 26, 14), color: C.brown });
+    c.box('phude', d.phuDe, { x: giua - (tw - 0.4) / 2, y: 4.8, w: tw - 0.4, h: 1.3, fill: C.soft, shape: 'pill', size: autoSize(d.phuDe, tw - 1.0, 1.1, 26, 14), color: C.brown });
     c.add({ n: 'phude', e: 'flyB', d: 1100, t: 600 });
   }
   if (hasImg) {
@@ -83,7 +83,7 @@ export function nhanXet(c: Ctx, d: NhanXet): void {
   const m = Math.min(4, d.loiKhen.length), rh = Math.min(1.1, 5.2 / Math.max(1, m));
   for (let i = 0; i < m; i++) {
     const y = 1.8 + i * (rh + 0.2);
-    c.box(`khen${i}`, d.loiKhen[i], { x: 8.7, y, w: 4.2, h: rh, fill: C.white, line: C.gold, lw: 4, shadow: true, size: autoSize(d.loiKhen[i], 3.4, rh - 0.1, 22, 12), align: 'left', margin: 0.55 });
+    c.box(`khen${i}`, d.loiKhen[i], { x: 8.7, y, w: 4.2, h: rh, fill: C.white, line: C.gold, lw: 4, shadow: true, size: autoSize(d.loiKhen[i], 3.2, rh - 0.1, 22, 12), align: 'left', margin: 0.72 });
     c.box(`sao${i}`, '', { x: 8.82, y: y + rh / 2 - 0.25, w: 0.5, h: 0.5, shape: 'star', fill: C.yellow, line: C.gold, lw: 1.5 });
     c.add({ n: `khen${i}`, e: 'flyR', t: 600, c: true }, { n: `sao${i}`, e: 'spin', t: 600 });
   }
@@ -101,7 +101,7 @@ export function ketThuc(c: Ctx, d: KetThuc): void {
     c.add({ n: `sao${i}`, e: 'spin', d: 200 + i * 200, t: 600, l: 'pulse', lo: { amp: 112000, t: 900 } });
   });
   const hi = d.loiChao ?? 'Xin chào và hẹn gặp lại!';
-  c.box('loichao', [{ text: hi, options: { fontFace: FONT, fontSize: autoSize(hi, 7.6, 1.5, 48, 22, true), color: C.white } }], { x: 2.9, y: 2.2, w: 7.53, h: 2.0, fill: C.gold, line: C.white, lw: 5, shape: 'pill', font: FONT, shadow: true, outline: C.brown });
+  c.box('loichao', [{ text: hi, options: { fontFace: FONT, fontSize: autoSize(hi, 7.1, 0.75, 48, 24, true), color: C.white } }], { x: 2.9, y: 2.2, w: 7.53, h: 2.0, fill: C.gold, line: C.white, lw: 5, shape: 'pill', font: FONT, shadow: true, outline: C.brown });
   c.add({ n: 'loichao', e: 'pop', d: 400, t: 800, l: 'pulse', lo: { amp: 104000, t: 1000 } });
   const cam = d.loiCamOn ?? 'Cảm ơn các cô đã về dự!';
   c.box('camon', cam, { x: 3.4, y: 4.6, w: 6.53, h: 1.0, fill: C.white, line: C.green, lw: 4, shape: 'pill', size: autoSize(cam, 5.8, 0.8, 28, 14), color: C.dkgreen, shadow: true });

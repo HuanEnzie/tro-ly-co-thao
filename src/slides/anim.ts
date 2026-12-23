@@ -205,6 +205,26 @@ async function patchTheme(zip: JSZip): Promise<void> {
   }
 }
 
+/**
+ * pptxgenjs chép lại một hình cho mỗi lần dùng (nền ở 12 slide = 12 bản, đếm 10 cái chảo = 10 bản):
+ * giữ một bản, trỏ các chỗ còn lại về bản đó. Hình và nhạc đã nén sẵn nên cất thẳng, không nén lần nữa.
+ */
+async function gopMedia(zip: JSZip): Promise<void> {
+  const giu = new Map<string, { ten: string; u8: Uint8Array }[]>(), doi = new Map<string, string>();
+  for (const f of Object.keys(zip.files).filter(n => /^ppt\/media\/[^/]+$/.test(n))) {
+    const u8 = await zip.file(f)!.async('uint8array'), ten = f.slice('ppt/media/'.length);
+    const khoa = `${u8.length}${ten.slice(ten.lastIndexOf('.'))}`, ds = giu.get(khoa) ?? [];
+    const cu = ds.find(g => g.u8.every((v, i) => v === u8[i]));
+    if (cu) { doi.set(ten, cu.ten); zip.remove(f); continue; }
+    giu.set(khoa, [...ds, { ten, u8 }]);
+    zip.file(f, u8, { compression: 'STORE' });
+  }
+  for (const f of Object.keys(zip.files).filter(n => /^ppt\/slides\/_rels\/.*\.rels$/.test(n))) {
+    const s = await zip.file(f)!.async('string');
+    zip.file(f, s.replace(/(Target="\.\.\/media\/)([^"]+)"/g, (m0, a: string, ten: string) => (doi.has(ten) ? `${a}${doi.get(ten)}"` : m0)));
+  }
+}
+
 const unesc = (s: string) => s.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
 /** Mở .pptx, đánh lại id trùng, gắn chuyển cảnh + timing theo từng slide (theo thứ tự slide1..N). */
@@ -214,6 +234,7 @@ export async function addMotion(file: ArrayBuffer | Uint8Array, slides: SlideMot
   ct = ct.replace(/<Default Extension="mp3" ContentType="[^"]*"\/>/, '<Default Extension="mp3" ContentType="audio/mpeg"/>');
   zip.file('[Content_Types].xml', ct);
   await patchTheme(zip);
+  await gopMedia(zip);
   for (let i = 0; i < slides.length; i++) {
     const p = `ppt/slides/slide${i + 1}.xml`;
     const f = zip.file(p);

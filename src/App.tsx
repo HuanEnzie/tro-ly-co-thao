@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+import { CapNhat, ChanLoi } from './cap-nhat';
 import { ChatProvider } from './ui/chat';
 import { LichProvider } from './ui/lich';
 import Shell from './ui/Shell';
@@ -18,7 +19,7 @@ function Routes() {
   const route = useRoute();
   return (
     <Shell route={route}>
-      <Suspense fallback={<p className="note trang">Đang mở…</p>}>
+      <ChanLoi key={route}><Suspense fallback={<p className="note trang">Đang mở…</p>}>
         {route === 'tro-ly' && <TroLy />}
         {route === 'thu-vien' && <Kho />}
         {route === 'cong-cu' && <CongCu />}
@@ -27,7 +28,7 @@ function Routes() {
         {route === 'slide' && <Slides />}
         {route === 'danh-gia' && <DanhGia />}
         {route === 'chuong-trinh' && <ProgramPage />}
-      </Suspense>
+      </Suspense></ChanLoi>
     </Shell>
   );
 }
@@ -36,7 +37,7 @@ export default function App() {
   // nạp file để soát xong thì chuyển sang trang Soát giáo án
   return (
     <SessionProvider onFilesAdded={() => go('soat')}>
-      <LichProvider><ChatProvider><Routes /></ChatProvider></LichProvider>
+      <LichProvider><ChatProvider><CapNhat /><ChanLoi><Routes /></ChanLoi></ChatProvider></LichProvider>
     </SessionProvider>
   );
 }
