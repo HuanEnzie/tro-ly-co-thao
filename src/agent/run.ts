@@ -27,6 +27,7 @@ export async function chayTroLy(start: ChatContent[], ctx: Omit<ToolCtx, 'onStat
   const dung = () => !!h.signal?.aborted;
   const daGoi = new Map<string, { lan: number; kq: Record<string, unknown> }>();
   let rong = 0;
+  const hongLien = new Map<string, number>(); // số lần hỏng liền nhau của từng công cụ
   for (let vong = 0; vong < MAX_VONG; vong++) {
     if (dung()) break;
     h.onStatus(vong ? 'Đang xem kết quả…' : 'Đang nghĩ…');
@@ -66,7 +67,9 @@ export async function chayTroLy(start: ChatContent[], ctx: Omit<ToolCtx, 'onStat
       if (dung()) response = { loi: 'Cô đã bấm dừng.' };
       else if (truoc?.kq.file) response = { ...truoc.kq, ghi_chu: 'File này vừa làm xong ở bước trước, không làm lại. Trả lời cô luôn.' };
       else if (truoc && truoc.lan >= MAX_LAP) response = { loi: 'Bước này đã thử rồi, kết quả vẫn vậy. Đừng gọi lại y hệt: đổi cách khác hoặc nói cho cô biết đang vướng gì.' };
+      else if ((hongLien.get(fc.name) ?? 0) >= 4) response = { loi: 'Cách này không được. Dừng lại, nói ngắn cho cô biết đang vướng gì và cần cô làm gì.' };
       else response = await chayCongCu(fc.name, fc.args ?? {}, { ...ctx, signal: h.signal, onStatus: h.onStatus });
+      hongLien.set(fc.name, response.loi ? (hongLien.get(fc.name) ?? 0) + 1 : 0);
       daGoi.set(khoa, { lan: (truoc?.lan ?? 0) + 1, kq: response });
       out.push({ functionResponse: { name: fc.name, response, ...(fc.id ? { id: fc.id } : {}) } as ChatPart['functionResponse'] });
     }

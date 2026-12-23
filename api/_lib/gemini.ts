@@ -27,6 +27,8 @@ export const geminiReady = () => !!keyOf();
 
 let preferred = 0;
 let doiLuc = 0; // lúc chuyển sang mô hình dự phòng
+// soạn bài / soát giáo án không cần ra chữ ngay nên có thứ tự riêng: chỉ đổi mô hình khi mô hình chính hỏng, không đổi vì chat thấy nó chậm
+let uuTien = 0, uuTienLuc = 0;
 
 export async function callGemini(req: {
   system: string;
@@ -40,8 +42,10 @@ export async function callGemini(req: {
   const list = models();
   let lastError = 'Gemini không trả lời.';
   const het = Date.now() + (req.timeoutMs ?? 105_000); // máy chủ chỉ được chạy 120 giây cho cả các lần đổi mô hình
+  if (uuTien && Date.now() - uuTienLuc > 600_000) uuTien = 0;
+  const dau = uuTien;
   for (let k = 0; k < list.length; k++) {
-    const i = (preferred + k) % list.length;
+    const i = (dau + k) % list.length;
     const model = list[i];
     // soát giáo án cần suy nghĩ một chút; model 2.5 dùng ngân sách token, model 3.x dùng mức
     const thinking = model.startsWith('gemini-2.5') ? { thinkingBudget: 1024 } : { thinkingLevel: 'low' };
@@ -80,7 +84,7 @@ export async function callGemini(req: {
       error?: { message?: string };
     } | null;
     if (res.ok && data?.candidates?.length) {
-      preferred = i;
+      if (uuTien !== i) { uuTien = i; uuTienLuc = Date.now(); }
       const c = data.candidates[0];
       const u = data.usageMetadata ?? {};
       return {
@@ -93,6 +97,7 @@ export async function callGemini(req: {
     }
     lastError = data?.error?.message ?? `Gemini lỗi ${res.status}.`;
     if (![400, 404, 429, 500, 502, 503, 504].includes(res.status)) break;
+    if (k < list.length - 1) console.warn(`[gemini] ${model} lỗi ${res.status}, chuyển ${list[(dau + k + 1) % list.length]}`);
   }
   throw loiChoCo(lastError);
 }

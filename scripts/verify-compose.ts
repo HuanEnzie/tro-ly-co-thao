@@ -212,6 +212,15 @@ ok(rep13.parsed.days.every(d => /vệ sinh/i.test(d.col0.join(' ')) && /trả tr
   }
 }
 
+// AI quên dòng “2. HĐ 2”: thêm tiêu đề, không vứt cả bài
+{
+  const f = weekFrame(prog, 13).days.map(d => d.sang).find(s => s.kind === 'the-duc');
+  const b = (phan: string, co: string) => ({ phan, co: [co], tre: ['- Trẻ thực hiện'] });
+  const raw = { md: ['- Kiến thức: a', '- Kỹ năng: b', '- Thái độ: c'], cb: ['* ĐD của cô:', '- Xắc xô', '* ĐD của trẻ:', '- Trang phục gọn gàng'], steps: [b('1. HĐ 1: Gây hứng thú:', '- Trò chuyện'), b('a. Khởi động', '- Đi vòng tròn'), b('b. Trọng động', '- BTPTC, VĐCB, TCVĐ'), b('c. Hồi tĩnh', '- Đi nhẹ'), b('3. HĐ 3: Kết thúc:', '- Nhận xét')] };
+  const r = f && cleanDraft(raw, f, 2).draft;
+  ok(r && r.steps[1].phan === '2. HĐ 2: Bài mới:' && !missingParts(r, f!).some(m => /HĐ 2/.test(m)), 'AI quên dòng “2. HĐ 2: Bài mới:”: máy thêm tiêu đề, giữ nguyên bài AI soạn');
+}
+
 // ---- 7c. ngày lễ, tuần Tết
 {
   const w = (tuan: number, khoang: string): Program => ({ chuDe: 'x', weeks: [{ ...prog.weeks[0], tuan, khoang }] });

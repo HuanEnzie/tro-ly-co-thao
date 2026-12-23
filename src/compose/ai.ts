@@ -74,6 +74,9 @@ export function cleanDraft(raw: unknown, frame: SlotFrame, thu: number): { draft
     if (treRaw.length > coRaw.length) problems.push(`Bước “${phan}”: cột trẻ nhiều hơn cột cô, đã bỏ phần thừa.`);
     if (phan || co.length) steps.push({ phan, co, tre });
   }
+  // AI hay đi thẳng từ HĐ 1 vào “a. Khởi động”: chỉ thiếu dòng tiêu đề thì thêm vào, không vứt cả bài
+  const h1 = steps.findIndex(s => /HĐ\s*1\b/i.test(s.phan)), h3 = steps.findIndex(s => /HĐ\s*3\b/i.test(s.phan));
+  if (h1 >= 0 && h3 > h1 + 1 && !steps.some(s => /HĐ\s*2\b/i.test(s.phan))) steps.splice(h1 + 1, 0, { phan: '2. HĐ 2: Bài mới:', co: [], tre: [] });
   if (!md.length) problems.push('Thiếu mục đích yêu cầu.');
   if (!cb.length) problems.push('Thiếu chuẩn bị.');
   if (steps.length < 3) problems.push('Quá ít bước (cần ít nhất HĐ 1, HĐ 2, HĐ 3).');

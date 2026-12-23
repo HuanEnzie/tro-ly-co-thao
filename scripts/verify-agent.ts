@@ -57,6 +57,9 @@ dat((_, n) => (n === 1 ? xong([], 'MALFORMED_FUNCTION_CALL') : xong([{ text: 'C�
 ok(chuCuoi(await chay()) === 'Có đây.', 'trả rỗng: hỏi lại một lần');
 dat(() => xong([]));
 ok(/chưa trả lời được/.test(chuCuoi(await chay())) && lan === 2, 'rỗng hai lần: báo cô, không lặp mãi');
+let t = 40;
+dat((_, n) => (n < 9 ? xong([goi('tra_ke_hoach_nam', { tuan: t++ })]) : xong([{ text: 'Em vướng.' }])));
+ok((await chay()).flatMap(c => c.parts).filter(p => /Dừng lại, nói ngắn/.test(String(p.functionResponse?.response.loi))).length === 4, 'một công cụ hỏng liền 4 lần (tham số đổi chút ít): không chạy nữa, bảo trợ lý báo cô');
 dat(() => xong([goi('tra_ke_hoach_nam', { tuan: 99 })]));
 const lap = await chay();
 const kqs = lap.flatMap(c => c.parts).filter(p => p.functionResponse).map(p => String(p.functionResponse!.response.loi));
@@ -73,6 +76,22 @@ const loi = async (n: string, a: Record<string, unknown>) => String((await chayC
 ok(/năm học có tuần 1–35/.test(await loi('soan_ke_hoach', { loai: 'kh-ngay', tuan: 40 })), 'soạn tuần 40: nói rõ chỉ có tuần 1–35');
 ok(/tuần mấy/.test(await loi('soan_ke_hoach', { loai: 'kh-ngay' })) && /chỉ nhận: kh-ngay, kh-tuan/.test(await loi('soan_ke_hoach', { loai: 'thang', tuan: 3 })), 'thiếu tuần, loại lạ');
 ok(/phải là danh sách/.test(await loi('sua_noi_dung', { id: 'a', sua: 'x' })) && /Không có công cụ/.test(await loi('xoa_het', {})), 'kiểu sai, công cụ lạ');
+
+// 4b. sửa chữ theo lời cô: đọc lại file phải thấy đúng câu mới (chèn chữ giữa câu từng bị dồn xuống cuối câu)
+{
+  const { readFileSync } = await import('node:fs');
+  const { cauHong, suaChac } = await import('../src/agent/sua-chac');
+  const b = readFileSync('tests/fixtures/kh-ngay-t14.docx'), goc = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+  const tc = 'Trò chơi "Ai đo nhanh, nói đúng":', cc = 'Chia lớp thành các đội, chọn nhanh đồ vật theo yêu cầu của cô (ví dụ: tìm vật đo được 4 lần thước), đo và báo cáo kết quả.';
+  const moi = ['Trò chơi “Thợ may tài ba”:', '- Cách chơi: Chia lớp thành các nhóm, khi nhạc dừng đại diện nhóm đọc to kết quả đo được của từng băng vải.', '- Luật chơi: Nhóm nào đo nhanh nhất và đọc kết quả đúng nhất sẽ thắng.'];
+  for (const [ten, tim, thay] of [['dòng cách bằng xuống dòng', `${tc}\n-${cc}`, moi.join('\n')], ['dòng cách bằng “ / ”', `${tc} / -${cc}`, moi.join(' / ')], ['tìm một dòng, thay nhiều dòng “ / ”', tc, moi.join(' / ')]]) {
+    const r = await suaChac(goc, [{ tim, thay, o: 'Trò chơi "Ai đo nhanh, nói đúng":', tatCa: true }]);
+    const hong = await cauHong(r.data, moi);
+    ok(r.kq[0].soCho === 1 && !hong.length, `đổi trò chơi, ${ten}: đủ 3 dòng đúng nguyên văn, ghi sai tên chỗ vẫn sửa được${hong.length ? ` — hỏng: ${hong[0]}` : ''}`);
+  }
+  const r = await suaChac(goc, [{ tim: cc, thay: cc.replace('chọn nhanh đồ vật', 'cùng nhau chọn thật nhanh đồ vật') }]);
+  ok(r.kq[0].soCho === 1 && !(await cauHong(r.data, [cc.replace('chọn nhanh đồ vật', 'cùng nhau chọn thật nhanh đồ vật')])).length, 'chèn chữ giữa câu: đúng chỗ');
+}
 
 // 5. hội thoại dài
 const dai: ChatContent[] = [];

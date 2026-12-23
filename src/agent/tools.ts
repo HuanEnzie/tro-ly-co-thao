@@ -95,6 +95,16 @@ async function keHoachNam(a: Args): Promise<Out> {
   return { file_chuan: d.tenFile, nam_hoc: d.namHoc, cac_chu_de: d.chuDe.map(tomCd), so_lech_can_xem: d.lech.length };
 }
 
+/** KH ngày của tuần đó cô đang có trong kho: tên bài và các dòng nói về trò chơi, chép nguyên văn */
+async function khNgayTrongKho(tuan: number): Promise<Out> {
+  const t = (await tatCaTaiLieu()).filter(x => x.loai === 'docx' && x.kieu === 'kh-ngay' && x.tuan === tuan).sort((x, y) => y.ngay - x.ngay)[0];
+  if (!t) return {};
+  const [{ readDocx }, { checkDoc }] = await Promise.all([import('../engine/docx'), import('../engine/checker')]);
+  const days = checkDoc(t.ten, await readDocx(t.data), null).parsed.days;
+  const buoi = (s: (typeof days)[number]['sang']) => s.ten ? { bai: s.ten, tro_choi: s.co.filter(l => /trò chơi|T\/?C\s*\d|TCVĐ|TCDG/i.test(l) && /[“"]|:\s*\S/.test(l)).slice(0, 4).map(l => l.trim().slice(0, 160)) } : undefined;
+  return { kh_ngay_trong_kho: { id: t.id, ten: t.ten, cac_ngay: days.map(d => ({ thu: d.thu, ngay: d.ngay, ...(d.nghi ? { nghi: d.nghi } : { sang: buoi(d.sang), chieu: buoi(d.chieu) }) })) } };
+}
+
 async function chuongTrinh(a: Args, ctx: ToolCtx): Promise<Out> {
   const tu = num(a.tuan);
   let p = ctx.program, nguon = 'chương trình đang nạp';
@@ -105,7 +115,7 @@ async function chuongTrinh(a: Args, ctx: ToolCtx): Promise<Out> {
   if (isNaN(tu)) return { chu_de: p.chuDe, cac_tuan: p.weeks.map(w => ({ tuan: w.tuan, nhanh: w.nhanh, thoi_gian: w.khoang.replace(/[()]/g, '').trim() })) };
   const w = p.weeks.find(x => x.tuan === tu);
   if (!w) return { loi: `Chương trình đang nạp (${p.chuDe}) không có tuần ${tu}; chỉ có tuần ${p.weeks.map(x => x.tuan).join(', ')}. Cô nạp chương trình chủ đề mới ở trang "Chương trình".` };
-  return { nguon, chu_de: p.chuDe, tuan: w.tuan, nhanh: w.nhanh, thoi_gian: w.khoang.replace(/[()]/g, '').trim(), ...(await ghiChuNgay(w.khoang, w.tuan)), cac_ngay: Object.fromEntries(Object.entries(w.days).map(([k, v]) => [`thu_${k}`, v])) };
+  return { nguon, chu_de: p.chuDe, tuan: w.tuan, nhanh: w.nhanh, thoi_gian: w.khoang.replace(/[()]/g, '').trim(), ...(await ghiChuNgay(w.khoang, w.tuan)), cac_ngay: Object.fromEntries(Object.entries(w.days).map(([k, v]) => [`thu_${k}`, v])), ...(await khNgayTrongKho(tu)) };
 }
 
 /** sửa chữ theo lời cô, ra bản mới "(đã sửa)" */
@@ -115,8 +125,8 @@ async function suaNoiDung(a: Args): Promise<Out> {
   if (t.loai !== 'docx') return { loi: 'Chỉ sửa được chữ trong file Word (.docx).' };
   const ds = (Array.isArray(a.sua) ? (a.sua as Args[]) : []).map(x => ({ tim: str(x.tim), thay: str(x.thay), o: str(x.o) || undefined, tatCa: x.tat_ca === true }));
   if (!ds.length) return { loi: 'Chưa nói sửa chỗ nào.' };
-  const { suaChuDocx } = await import('../editor/sua-chu');
-  const r = await suaChuDocx(t.data, ds, { highlight: true });
+  const { suaChac } = await import('./sua-chac');
+  const r = await suaChac(t.data, ds);
   const duoc = r.kq.filter(k => k.soCho), hong = r.kq.filter(k => !k.soCho).map(k => ({ tim: k.tim, loi: k.loi, ...(k.cho.length ? { cac_cho: [...new Set(k.cho)].slice(0, 10) } : {}), ...(k.ganNhat && !laDanhSachTre(t) ? { doan_giong_nhat: k.ganNhat } : {}) }));
   if (!duoc.length) return { loi: 'Chưa sửa được chỗ nào.', khong_sua: hong };
   let data: ArrayBuffer | Uint8Array = r.data, hang: string[] = [];

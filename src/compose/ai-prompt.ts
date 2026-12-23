@@ -15,7 +15,8 @@ Cách viết:
 - "tre" PHẢI có đúng bằng số phần tử của "co": tre[i] là việc của trẻ ngang hàng với co[i]. Câu hỏi của cô thì trẻ "- Trẻ trả lời"; cô kể/hát/đọc/khái quát thì "- Trẻ lắng nghe"; cô làm mẫu thì "- Trẻ quan sát"; cô cho trẻ chơi/thực hiện thì "- Trẻ chơi" / "- Trẻ thực hiện". Ý nhỏ bắt đầu bằng "+" thì tre[i] = "" (đã có dòng "Trẻ trả lời" ở trên).
 - Mỗi đoạn là một dòng ngắn, bắt đầu bằng "- ", "+ " hoặc "* " như mẫu; dùng ngoặc kép cong “ ”. "phan" của HĐ 3 chỉ ghi "3. HĐ 3: Kết thúc:"; nội dung kết thúc nằm ở "co", mỗi ý một phần tử riêng (vd "- Cô nhận xét, khen trẻ.", "- Cho trẻ ra chơi."), không gộp nhiều ý vào một dòng.
 - "md" gồm 3 dòng: "- Kiến thức: …", "- Kỹ năng: …", "- Thái độ: …". "cb" gồm "* ĐD của cô:", các dòng "- …", "* ĐD của trẻ:", các dòng "- …"; nếu dùng bài hát nào ở phần tiến hành thì chuẩn bị phải có "Nhạc bài hát “…”".
-- Dùng ĐÚNG tên đề tài và các tiêu đề phần gợi ý trong "khung_goi_y" (có thể thêm ý, không bỏ phần nào).
+- Dùng ĐÚNG tên đề tài và các tiêu đề phần gợi ý trong "khung_goi_y" (có thể thêm ý, không bỏ phần nào, kể cả dòng "2. HĐ 2: Bài mới:" đứng trước "a. …").
+- Trò chơi thì ghi đủ tên, cách chơi, luật chơi. Trò chơi vận động, luyện tập em được tự nghĩ cho hợp đề tài.
 
 Không bịa:
 - KHÔNG tự viết nội dung truyện, lời thơ, lời bài hát, lời đồng dao/ca dao, tên tác giả. Những chỗ đó ghi đúng "[Cô điền: …]" để cô tự điền.
