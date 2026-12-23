@@ -36,5 +36,9 @@ function devApi(): Plugin {
 export default defineConfig(({ mode }) => {
   Object.assign(process.env, loadEnv(mode, process.cwd(), '')); // .env.local -> process.env cho api/
   // GitHub Pages phục vụ trang ở /<tên repo>/ ; dev và Vercel ở gốc /
-  return { base: process.env.VITE_BASE || '/', plugins: [react(), devApi()] };
+  return {
+    base: process.env.VITE_BASE || '/', plugins: [react(), devApi()], cacheDir: process.env.VITE_CACHE || 'node_modules/.vite',
+    // hai trang: trang chủ ở gốc, app ở /app/
+    build: { rollupOptions: { input: { home: 'index.html', app: 'app/index.html' } } },
+  };
 });

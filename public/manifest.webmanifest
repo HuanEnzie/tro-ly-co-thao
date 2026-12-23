@@ -2,10 +2,22 @@
   "name": "Trợ lý cô Thảo",
   "short_name": "Trợ lý",
   "lang": "vi",
-  "start_url": ".",
+  "start_url": "app/",
   "scope": ".",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#ffffff",
-  "icons": [{ "src": "img/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }, { "src": "img/tro-ly-avatar.webp", "sizes": "any", "type": "image/webp" }]
+  "icons": [
+    {
+      "src": "img/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "img/tro-ly-avatar.webp",
+      "sizes": "any",
+      "type": "image/webp"
+    }
+  ],
+  "id": "./"
 }

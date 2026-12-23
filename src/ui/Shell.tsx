@@ -67,7 +67,7 @@ export default function Shell({ route, children }: { route: RouteId; children: R
   return (
     <div className={`shell ${xem ? 'co-xem' : ''}`}>
       <aside className={`ben ${mo ? 'mo' : ''}`}>
-        <div className="ben-ten"><img src={`${import.meta.env.BASE_URL}img/tro-ly-avatar-96.webp`} alt="" width={40} height={40} /><span><b>Trợ lý cô Thảo</b>Lớp 5T1, MN Võ Cường</span></div>
+        <a className="ben-ten" href={`${import.meta.env.BASE_URL}#trang-chu`} title="Về trang chủ"><img src={`${import.meta.env.BASE_URL}img/tro-ly-avatar-96.webp`} alt="" width={40} height={40} /><span><b>Trợ lý cô Thảo</b>Lớp 5T1, MN Võ Cường</span></a>
         <nav className="ben-nav" aria-label="Các mục chính">{nav('ben-muc')}</nav>
         <button className="btn ben-moi" onClick={viecMoi} disabled={c.busy}><Icon id="them" size={18} />Việc mới</button>
         <h2>Việc gần đây</h2>
