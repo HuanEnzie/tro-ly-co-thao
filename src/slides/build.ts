@@ -5,7 +5,7 @@
 import PptxGenJS from 'pptxgenjs';
 import { addMotion, type SlideMotion } from './anim';
 import type { AssetResolver, Deck, ResolvedAsset, SlideSpec } from './types';
-import { Ctx, FONT, FONT_B, toDataUrl, type Img, type ImgMap } from './templates/common';
+import { Ctx, FONT, FONT_B, sniffMime, toDataUrl, type Img, type ImgMap } from './templates/common';
 import { assetIds, LAYOUTS } from './templates';
 
 export interface BuildReport {
@@ -20,7 +20,29 @@ export interface BuildReport {
 }
 
 async function resolve(resolver: AssetResolver, id: string): Promise<ResolvedAsset | null> {
-  try { return (await resolver(id)) ?? null; } catch { return null; }
+  try { const a = await resolver(id); return a ? await boWebp(a) : null; } catch { return null; }
+}
+
+/** PowerPoint 2016/2019 không mở được hình .webp: đổi sang JPEG (hình có chỗ trong suốt thì PNG) trước khi đưa vào file. */
+async function boWebp(a: ResolvedAsset): Promise<ResolvedAsset> {
+  if (typeof a.data === 'string' || typeof document === 'undefined') return a;
+  const u8 = a.data instanceof Uint8Array ? a.data : new Uint8Array(a.data);
+  if (sniffMime(u8) !== 'image/webp') return a;
+  const url = URL.createObjectURL(new Blob([u8 as BlobPart], { type: 'image/webp' }));
+  try {
+    const im = new Image();
+    im.src = url;
+    await im.decode();
+    const c = document.createElement('canvas');
+    c.width = im.naturalWidth; c.height = im.naturalHeight;
+    const g = c.getContext('2d')!;
+    g.drawImage(im, 0, 0);
+    const px = g.getImageData(0, 0, c.width, c.height).data;
+    let trong = false;
+    for (let i = 3; i < px.length; i += 4) if (px[i] < 255) { trong = true; break; }
+    const mime = trong ? 'image/png' : 'image/jpeg';
+    return { data: c.toDataURL(mime, 0.88), w: c.width, h: c.height, mime };
+  } finally { URL.revokeObjectURL(url); }
 }
 
 /** Kiểm dữ liệu từng slide trước khi dựng; trả danh sách lỗi (rỗng = ổn). */

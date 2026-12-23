@@ -33,6 +33,7 @@ export function sniffMime(u8: Uint8Array): string {
   if (u8[0] === 0x89 && u8[1] === 0x50) return 'image/png';
   if (u8[0] === 0xff && u8[1] === 0xd8) return 'image/jpeg';
   if (u8[0] === 0x47 && u8[1] === 0x49 && u8[2] === 0x46) return 'image/gif';
+  if (u8[0] === 0x52 && u8[1] === 0x49 && u8[8] === 0x57 && u8[9] === 0x45) return 'image/webp';
   if (u8[0] === 0x49 && u8[1] === 0x44 && u8[2] === 0x33) return 'audio/mpeg';
   if (u8[0] === 0xff && (u8[1] & 0xe0) === 0xe0) return 'audio/mpeg';
   return 'image/png';
