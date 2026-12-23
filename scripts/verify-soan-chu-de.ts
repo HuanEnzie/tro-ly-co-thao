@@ -3,6 +3,7 @@
  * Cần tests/fixtures/khgd-chuan.xlsx (file Chuẩn, không đưa lên GitHub). Ghi file ra tests/out để mở bằng Word.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import JSZip from 'jszip';
 import { AGENT_FUNCTIONS } from '../src/agent/spec';
 import { readDocx } from '../src/engine/docx';
 import { parseProgram } from '../src/engine/parse';
@@ -73,4 +74,11 @@ ok(kd.page?.w === 16838 && kd.tables.length === 3, 'KHGD khổ ngang, 3 bảng')
 ok(/I\. MỤC TIÊU/.test(all) && /\(ND 11\)/.test(all), 'có mục tiêu kèm ND');
 ok(all.includes('+ Dạy vận động: Em yêu cây xanh'), 'mạng hoạt động lấy đúng đề tài của chương trình');
 ok(kd.tables[0].rows[0].cells.length === 5, 'mạng nội dung 5 nhánh');
+for (const [ten, b, hang] of [['chương trình', r.docx, 2], ['KHGD', k, 2]] as const) {
+  const x = await (await JSZip.loadAsync(b)).file('word/document.xml')!.async('string');
+  ok((x.match(/<w:tblHeader\/>/g) ?? []).length === hang, `${ten}: tiêu đề bảng lặp lại ở mỗi trang`);
+  const trong = (x.match(/<w:t [^>]*>[^<]*\[Cô điền[^<]*</g) ?? []).length, vang = (x.match(/<w:highlight w:val="yellow"\/><\/w:rPr><w:t [^>]*>\[Cô điền/g) ?? []).length;
+  ok(trong > 0 && trong === vang, `${ten}: ${trong} chỗ “[Cô điền]” đều tô vàng`);
+  ok(/w:line="20" w:lineRule="exact"\/><w:jc w:val="both"\/><w:rPr><w:sz w:val="2"\/><\/w:rPr><\/w:pPr><\/w:p><w:sectPr>/.test(x), `${ten}: không đẻ trang trắng ở cuối`);
+}
 process.exit(bad ? 1 : 0);

@@ -331,7 +331,12 @@ export async function fillKhNgay(mau: ArrayBuffer, frame: WeekFrame, days: DayCo
   const vua = (p: XEl, rong: number) => tiaDong(p, x => measureInCell(oDo(tblPr ? serialize(tblPr) : '', styles, rong), x).lines);
   const rongBang = rongCot.reduce((s, w) => s + w, 0);
   for (const tr of rows.filter(t => !isDayRow(t))) for (const tc of cellsOf(tr)) if (cellsOf(tr).length === 1) parasOf(tc).forEach(p => vua(p, rongBang));
-  els(doc.body, 'w:p').forEach(p => vua(p, 16840 - 1701 - 1134 + 216));
+  for (const p of els(doc.body, 'w:p')) {
+    vua(p, 16840 - 1701 - 1134 + 216);
+    // nền trắng của đoạn ngay sau bảng che mất đường kẻ cuối bảng khi in
+    const ppr = el1(p, 'w:pPr');
+    if (ppr) ppr.kids = ppr.kids.filter(k => !(isEl(k) && k.tag === 'w:shd' && /^(FFFFFF|auto)$/i.test(attr(k, 'w:fill') ?? '')));
+  }
   const o = rongCot.map(w => oDo(tblPr ? serialize(tblPr) : '', styles, w)), nho = new Map<string, number>();
   const cao: Do = (ci, p) => {
     const x = serialize(p), k = `${ci}|${x}`;
