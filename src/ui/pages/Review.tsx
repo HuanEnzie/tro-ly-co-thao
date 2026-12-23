@@ -88,6 +88,7 @@ function Doc({ it, ai, onMore, onRemove }: { it: Item; ai: AiCtl | null; onMore:
           <p className="meta">{KIND_LABEL[p.kind]}{p.tuan ? `, tuần ${p.tuan}` : ''}{p.kind === 'kh-ngay' ? `, ${p.days.length} ngày` : ''}</p>
         </div>
         <div className="rbtns">
+          {!wide && <button className="btn nho" onClick={() => { setActive(null); setMo(true); }}>Sửa tay</button>}
           <button className="btn nho" onClick={onMore}>Soát file khác</button>
           <button className="btn nho" onClick={onRemove}>Đóng file</button>
         </div>
@@ -107,6 +108,7 @@ function Doc({ it, ai, onMore, onRemove }: { it: Item; ai: AiCtl | null; onMore:
             <button role="tab" aria-selected={tab === 'can'} className={`seg ${tab === 'can' ? 'on' : ''}`} onClick={() => setTab('can')}>Cần cô xem <em>{can.length}</em></button>
             <button role="tab" aria-selected={tab === 'chinh-ta'} className={`seg ${tab === 'chinh-ta' ? 'on' : ''}`} onClick={() => setTab('chinh-ta')}>Chính tả, trình bày <em>{ct.length}</em></button>
           </div>
+          {(tab === 'can' ? can : ct).length > 0 && <p className="note">Bấm vào một lỗi để xem đúng chỗ đó trong file{wide ? ' bên cạnh' : ''}.</p>}
           {tab === 'can' && (can.length ? <IssueGroups issues={can} active={active} onPick={pick} /> : <p className="okline">Không có lỗi nội dung nào cần xem.</p>)}
           {tab === 'chinh-ta' && (ct.length ? <>
             <p className="note">Phần lớn các lỗi này máy đã sửa sẵn trong “Tải bản đã sửa”.</p>
@@ -130,10 +132,10 @@ function Doc({ it, ai, onMore, onRemove }: { it: Item; ai: AiCtl | null; onMore:
 
         {wide && <aside className="col-prev">{preview}</aside>}
       </div>
-      {!wide && <button className="btn mo-file" onClick={() => setMo(true)}>Mở file để xem và sửa tay</button>}
+
       {!wide && mo && (
         <div className="khung-xem xem-soat" ref={khung} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Xem file ${it.name}`}>
-          <header><div className="xem-ten"><b>{active ? active.message : it.name}</b></div><button className="nut-o" onClick={() => setMo(false)} aria-label="Đóng file"><Icon id="dong" /></button></header>
+          <header><div className="xem-ten"><b>{active ? active.message : it.name}</b>{active && <span className="xem-cho">{active.where}</span>}</div><button className="nut-o" onClick={() => setMo(false)} aria-label="Đóng file"><Icon id="dong" /></button></header>
           <div className="xem-than">{preview}</div>
         </div>
       )}

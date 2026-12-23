@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { coKb, dsTaiLieu, khoiPhuc, khop, KIEU_TEN, luuTaiLieu, NGUON_TEN, onKhoChange, saoLuu, taiVeId, TaiLieuTom, tatCaTaiLieu, xoaTaiLieu } from '../../kho/db';
+import { coKb, dsTaiLieu, khoiPhuc, khop, KIEU_TEN, luuNeuMoi, NGUON_TEN, onKhoChange, saoLuu, taiVeId, TaiLieuTom, tatCaTaiLieu, xoaTaiLieu } from '../../kho/db';
 import { useChat } from '../chat';
 import FileIcon from '../FileIcon';
 import { Icon } from '../Icons';
@@ -44,15 +44,19 @@ export default function KhoPage() {
 
   async function them(files: FileList | null) {
     setErr(''); setMsg('');
+    const ds = [...(files ?? [])];
+    if (ds.length === 1 && /\.zip$/i.test(ds[0].name)) { await lay(ds[0]); return; } // kéo file sao lưu vào trang
     let n = 0;
-    for (const f of [...(files ?? [])]) {
-      if (/\.(doc|xls)$/i.test(f.name)) { setErr(`“${f.name}” là kiểu file đời cũ. Cô mở bằng Word hoặc Excel, chọn Lưu thành (Save As) kiểu .docx hoặc .xlsx rồi thêm lại nhé.`); continue; }
-      if (f.size > 30 * 1048576) { setErr(`“${f.name}” lớn quá 30 MB, chưa thêm được.`); continue; }
+    const hong: string[] = [], co: string[] = [];
+    for (const f of ds) {
+      if (/\.(doc|xls)$/i.test(f.name)) { hong.push(`“${f.name}” là kiểu file đời cũ. Cô mở bằng Word hoặc Excel, chọn Lưu thành (Save As) kiểu .docx hoặc .xlsx rồi thêm lại nhé.`); continue; }
+      if (f.size > 30 * 1048576) { hong.push(`“${f.name}” lớn quá 30 MB, chưa thêm được.`); continue; }
       setBusy(`Đang thêm ${f.name}…`);
-      try { await luuTaiLieu(f.name, await f.arrayBuffer(), 'tai-len'); n++; } catch (e) { setErr((e as Error).message); }
+      try { if (await luuNeuMoi(f.name, await f.arrayBuffer(), 'tai-len')) n++; else co.push(f.name); } catch (e) { hong.push((e as Error).message); }
     }
-    setBusy('');
-    if (n) setMsg(`Đã thêm ${n} file.`);
+    setBusy(''); setErr(hong.join('\n'));
+    setMsg([n ? `Đã thêm ${n} file.` : '', co.length ? `${co.length > 1 ? `${co.length} file` : `“${co[0]}”`} đã có sẵn nên em không thêm lại.` : ''].filter(Boolean).join(' '));
+    if (n) { setLoc('all'); setQ(''); }
   }
   async function cat() {
     setErr(''); setBusy('Đang gói file sao lưu…');
@@ -65,7 +69,7 @@ export default function KhoPage() {
   }
   async function lay(f: File | undefined) {
     if (!f) return;
-    setErr(''); setBusy('Đang khôi phục…');
+    setErr(''); setMsg(''); setBusy('Đang khôi phục…');
     try { const r = await khoiPhuc(f); setMsg(`Đã thêm lại ${r.themFile} file và ${r.themChat} việc.${r.boQua ? ` ${r.boQua} file đã có sẵn nên bỏ qua.` : ''}`); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(''); }
   }
@@ -86,9 +90,9 @@ export default function KhoPage() {
       </div>
       {busy && <p className="note" role="status">{busy}</p>}
       {msg && !busy && <p className="tot" role="status">{msg}</p>}
-      {err && <p className="err" role="alert">{err}</p>}
+      {err && <p className="err nhieu-dong" role="alert">{err}</p>}
       {ds === null ? <p className="note">Đang mở…</p> : !list.length ? (
-        ds.length ? <p className="trong">Không có file nào khớp.</p> : <p className="trong">Chưa có file nào. Cô thêm giáo án cũ, kế hoạch đã duyệt vào đây, em sẽ lấy làm mẫu khi soạn.</p>
+        ds.length ? <div className="trong hanh"><span>{q.trim() ? `Không có file nào có chữ “${q.trim()}”${loc === 'all' ? '' : ` trong mục ${loc1.ten}`}.` : `Mục ${loc1.ten} chưa có file nào.`}</span><button className="btn nho" onClick={() => { setQ(''); setLoc('all'); }}>Xem tất cả</button></div> : <p className="trong">Chưa có file nào. Cô thêm giáo án cũ, kế hoạch đã duyệt vào đây, em sẽ lấy làm mẫu khi soạn.</p>
       ) : (
         <ul className="ds">
           {list.map(t => (
@@ -98,7 +102,7 @@ export default function KhoPage() {
                 <span><b>{t.ten}</b><span>{[KIEU_TEN[t.kieu] ?? t.kieu, NGUON_TEN[t.nguon], new Date(t.ngay).toLocaleDateString('vi-VN'), coKb(t.kichThuoc)].join(', ')}</span></span>
               </button>
               {hoi === t.id ? (
-                <span className="ds-nut hoi-xoa"><span className="note">Xoá hẳn?</span><button className="btn nho" onClick={() => { void xoaTaiLieu(t.id); setHoi(''); }}>Xoá</button><button className="btn nho" onClick={() => setHoi('')}>Giữ</button></span>
+                <span className="ds-nut hoi-xoa"><span className="note">Xoá hẳn?</span><button className="btn nho" onClick={() => { void xoaTaiLieu(t.id); setHoi(''); }}>Xoá</button><button className="btn nho" autoFocus onClick={() => setHoi('')}>Giữ</button></span>
               ) : (
                 <span className="ds-nut">
                   <button className="btn nho them" onClick={() => nhoEm(t)}>Nhờ em</button>

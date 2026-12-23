@@ -89,12 +89,14 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const [err, setErr] = useState('');
   const [st, setSt] = useState<ChatStatus | null | undefined>(undefined);
   const [cho, setCho] = useState<TinGui | null>(null);
-  const [nhap, setNhap] = useState('');
+  const [nhap, setNhap] = useState(() => sessionStorage.getItem('tlct.nhap') ?? '');
+  useEffect(() => { if (nhap) sessionStorage.setItem('tlct.nhap', nhap); else sessionStorage.removeItem('tlct.nhap'); }, [nhap]);
   const [kem, setKem] = useState<Kem[]>([]);
   const [trich, setTrich0] = useState<Trich | null>(null);
   const [canMa, setCanMa] = useState(false);
   const [focus, setFocus] = useState(0);
   const huy = useRef<AbortController | null>(null);
+  const batDau = useRef(0);
   const moiNhat = useRef({ cur, busy, cho, program, passcode, lich, nhap, kem, trich, st });
   moiNhat.current = { cur, busy, cho, program, passcode, lich, nhap, kem, trich, st };
 
@@ -127,10 +129,20 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('beforeunload', h);
   }, [busy]);
 
+  /** đưa tin đang chờ trở lại ô nhập (việc trước lỗi hoặc cô bấm Dừng) */
+  const traCho = useCallback(() => {
+    const c = moiNhat.current.cho;
+    if (!c) return;
+    moiNhat.current.cho = null;
+    setCho(null);
+    setNhap(n => [c.text, n].filter(x => x.trim()).join('\n')); setKem(k => [...k, ...c.kem.filter(x => !k.some(y => y.id === x.id))]); setTrich0(t => t ?? c.trich);
+  }, []);
+
   const chay = useCallback(async (base: CuocTroChuyen) => {
     const m = moiNhat.current;
     if (m.busy) return;
     m.busy = true; // chặn bấm hai lần trước khi React vẽ lại
+    batDau.current = Date.now();
     setErr(''); setBusy(true); setCur(base);
     const ctrl = new AbortController();
     huy.current = ctrl;
@@ -156,14 +168,14 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       if (e instanceof SaiMa) { setPasscode(''); setCanMa(true); setErr('Mã truy cập chưa đúng, cô nhập lại giúp em.'); }
       else setErr((e as Error).message);
-      setCho(c => { if (c) { setNhap(n => n || c.text); setKem(k => [...k, ...c.kem.filter(x => !k.some(y => y.id === x.id))]); } return null; });
+      traCho();
     } finally {
       huy.current = null;
       moiNhat.current.busy = false;
       setBusy(false); setStatus(''); setViet('');
       setSt(s => { if (s === null) void trangThai().then(setSt); return s; });
     }
-  }, [napDs, setPasscode]);
+  }, [napDs, setPasscode, traCho]);
 
   const guiVao = useCallback((c: CuocTroChuyen, t: TinGui) => {
     const msg = thanhChu(t);
@@ -218,6 +230,11 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const lamTiep = useCallback(() => { if (!canNhapMa()) void chay(moiNhat.current.cur); }, [canNhapMa, chay]);
+  const dung = useCallback(() => {
+    if (Date.now() - batDau.current < 700) return; // bấm đúp nút Gửi: lần hai rơi trúng nút Dừng vừa hiện ra
+    traCho(); // đã bảo dừng thì tin đang chờ cũng không tự chạy
+    huy.current?.abort(); setStatus('Đang dừng…');
+  }, [traCho]);
   const moi = useCallback(() => {
     if (moiNhat.current.busy) return;
     sessionStorage.removeItem('tlct.viec');
@@ -238,7 +255,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     cur, chats, busy, status, viet, err, setErr, st, cho, boCho: () => setCho(null), nhap, setNhap, kem, trich,
     boKem: id => setKem(k => k.filter(x => x.id !== id)), themKem: k => { setKem(l => (l.some(x => x.id === k.id) ? l : [...l, k])); setFocus(n => n + 1); },
     setTrich: t => { setTrich0(t); if (t) setFocus(n => n + 1); },
-    dinhKem, gui, nho, lamTiep, dung: () => { huy.current?.abort(); setStatus('Đang dừng…'); }, moi, mo, xoa, canMa, setCanMa, focus,
-  }), [cur, chats, busy, status, viet, err, st, cho, nhap, kem, trich, dinhKem, gui, nho, lamTiep, moi, mo, xoa, canMa, focus]);
+    dinhKem, gui, nho, lamTiep, dung, moi, mo, xoa, canMa, setCanMa, focus,
+  }), [cur, chats, busy, status, viet, err, st, cho, nhap, kem, trich, dinhKem, gui, nho, lamTiep, dung, moi, mo, xoa, canMa, focus]);
   return <Ctx.Provider value={v}>{children}</Ctx.Provider>;
 }

@@ -15,7 +15,7 @@ const LOAI: { id: Loai; ten: string; mo: string }[] = [
 
 /** Soạn kế hoạch: chọn vài mục rồi nhờ trợ lý viết, hoặc dựng khung ngay không cần AI */
 export default function Soan() {
-  const { ds, nay, sau } = useLich();
+  const { ds, nay, sau, loi } = useLich();
   const { nho, busy } = useChat();
   const { program, passcode } = useSession();
   const [loai, setLoai] = useState<Loai>('kh-ngay');
@@ -46,15 +46,16 @@ export default function Soan() {
   const nhoEm = () => nho(`${cau()}${them.trim() ? `. ${them.trim()}` : ''}`);
   async function khung() {
     setErr(''); setKq(null); setDang('Đang dựng khung…');
+    try {
     const { chayCongCu } = await import('../../agent/tools');
     const [ten, args] = theoTuan
       ? ['soan_ke_hoach', { loai, tuan, thu: loai === 'kh-ngay' && chon.length < hoc.length ? chon : undefined, dung_ai: false }] as const
       : loai === 'cth' ? ['soan_chuong_trinh_hoc', { chu_de: so }] as const : ['soan_khgd_chu_de', { chu_de: so }] as const;
     const r = await chayCongCu(ten, args, { program, passcode, onStatus: setDang });
-    setDang('');
     const f = r.file as { id: string; ten: string } | undefined;
     if (!f) { setErr(String(r.loi ?? 'Chưa dựng được.')); return; }
     setKq({ ...f, quyet: Array.isArray(r.can_co_quyet) ? r.can_co_quyet.map(String) : [] });
+    } catch (e) { setErr(`Chưa dựng được: ${(e as Error).message}`); } finally { setDang(''); }
   }
 
   return (
@@ -85,6 +86,9 @@ export default function Soan() {
         <button className="btn primary" disabled={!san || busy} onClick={nhoEm}>Nhờ em soạn</button>
         <button className="btn" disabled={!san || !!dang} onClick={() => void khung()}>{dang || 'Chỉ dựng khung'}</button>
       </div>
+      {loi && <p className="err" role="alert">{loi}</p>}
+      {busy && <p className="note" role="status">Em đang làm một việc khác. Xong việc đó cô mới nhờ em soạn tiếp được; “Chỉ dựng khung” thì làm ngay được.</p>}
+      {theoTuan && t && !san && <p className="note">Cô chọn ít nhất một ngày nhé.</p>}
       <p className="note">Nhờ em soạn: có AI viết nội dung, mất vài phút. Chỉ dựng khung: xong ngay, chỗ chưa có giáo án cũ để trống cho cô điền, không theo lời dặn thêm.</p>
       {err && <p className="err" role="alert">{err}</p>}
       {kq && (

@@ -98,7 +98,7 @@ export default function DocPanel() {
   };
   const nhoEm = () => { const h = hien.current ?? t; if (h) { themKem({ ten: h.ten, id: h.id }); veChat(h); } };
   const nut = t && <>
-    <button className="btn nho" onClick={nhoEm}>Nhờ em</button>
+    {t.loai !== 'khac' && <button className="btn nho" onClick={nhoEm}>Nhờ em</button>}
     {t.loai === 'docx' && <button className="btn nho" disabled={dangSoat} onClick={() => void soat()}>{dangSoat ? 'Đang soát…' : 'Soát lỗi'}</button>}
     <button className="btn nho primary" onClick={() => taiVe(hien.current ?? t)}><Icon id="taive" size={18} />Tải về</button>
   </>;

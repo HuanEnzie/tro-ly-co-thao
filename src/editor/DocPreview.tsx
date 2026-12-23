@@ -187,8 +187,10 @@ export default function DocPreview({ data, highlights, focus, onSelectCell, sele
     const found = focus.found ?? focus.text;
     if (focus.paraIndex !== undefined) el = paraEls.current[focus.paraIndex];
     else if (found) {
-      const k = norm(found);
-      if (k) el = paraEls.current.find(p => p && norm(p.textContent ?? '').includes(k));
+      const tim = (s: string) => { const k = norm(s); return k.length > 1 ? paraEls.current.find(p => p && norm(p.textContent ?? '').includes(k)) : undefined; };
+      el = tim(found);
+      // lỗi trải qua mấy dòng thì máy ghi nối bằng “ / ”: tới dòng dài nhất trong số đó
+      if (!el) for (const s of found.split(/\s*[/\n]\s*/).sort((x, y) => y.length - x.length)) if (norm(s).length > 5 && (el = tim(s))) { markText(el, s.trim()); break; }
     }
     if (!el) return;
     el.classList.add('dp-focus');

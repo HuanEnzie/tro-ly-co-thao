@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { deTaiGon, LV_TEN, ngayCua, ngayGon, THU, THU_TEN, thuHomNay, type Thu, type TuanLich } from '../../khgd/lich';
 import { useChat } from '../chat';
 import { Icon } from '../Icons';
@@ -22,7 +22,7 @@ function Ngay({ t, thu, chon, onChon }: { t: TuanLich; thu: Thu; chon: boolean; 
   );
 }
 
-function ChiTietNgay({ t, thu }: { t: TuanLich; thu: Thu }) {
+function ChiTietNgay({ t, thu, trongDai }: { t: TuanLich; thu: Thu; trongDai?: boolean }) {
   const { gui, busy } = useChat();
   const x = deTaiGon(t.thu[thu] ?? ''), d = ngayCua(t, thu)!;
   const ds = [x.ten, ...x.khac].filter(Boolean);
@@ -37,7 +37,7 @@ function ChiTietNgay({ t, thu }: { t: TuanLich; thu: Thu }) {
           <legend>{THU_TEN[thu]}: file Chuẩn cho chọn một trong {ds.length} đề tài</legend>
           {ds.map((s, k) => <label key={k} className={k === i ? 'on' : ''}><input type="radio" name="de-tai" checked={k === i} onChange={() => setI(k)} />{s}</label>)}
         </fieldset>
-      ) : <p className="ngay-ten">{THU_TEN[thu]}: {nhan || 'chưa có đề tài trong file Chuẩn'}</p>}
+      ) : (!trongDai || !ten) && <p className="ngay-ten">{THU_TEN[thu]}: {nhan || 'chưa có đề tài trong file Chuẩn'}</p>}
       {ten && <div className="ngay-nut">
         <button className="btn primary" disabled={busy} onClick={() => gui({ text: `Soạn kế hoạch ngày ${ngay}. Tiết sáng: ${nhan}` })}>Soạn kế hoạch ngày này</button>
         <button className="btn" onClick={() => go('slide', `tuan=${t.tuan}&thu=${thu}`)}>Làm slide tiết này</button>
@@ -76,16 +76,32 @@ export default function Tuan() {
   const [so, setSo] = useState<number | null>(null);
   const t = ds.find(x => x.tuan === so) ?? nay;
   const [chon, setChon] = useState<Thu | null>(null);
-  if (!t) return <div className="tuan-cho">{loi ? <p className="err">{loi}</p> : null}</div>;
+  // khung hẹp: việc của ngày nằm ngay dưới mảnh giấy vừa chọn, khỏi phải kéo xuống tìm
+  const [hep, setHep] = useState(false);
+  const ro = useRef<ResizeObserver | null>(null);
+  const goc = useCallback((e: HTMLDivElement | null) => {
+    ro.current?.disconnect();
+    if (!e) return;
+    setHep(e.clientWidth < 720);
+    ro.current = new ResizeObserver(() => setHep(e.clientWidth < 720));
+    ro.current.observe(e);
+  }, []);
+  const dai = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!chon || !hep) return;
+    dai.current?.querySelector('.ngay-ct')?.scrollIntoView({ block: 'nearest' });
+    dai.current?.querySelector('.giay.chon')?.scrollIntoView({ block: 'nearest' });
+  }, [chon, hep]);
+  if (!t) return <div className="tuan-cho">{loi ? <p className="err">{loi}</p> : <p className="note" role="status">Đang mở lịch tuần…</p>}</div>;
   const thu = chon && ngayCua(t, chon) ? chon : thuHomNay(t) ?? THU.find(x => ngayCua(t, x))!;
   const doi = (n: number) => { setSo(n); setChon(null); };
   const k = ds.indexOf(t);
   return (
-    <div className="tuan">
+    <div className="tuan" ref={goc}>
       <header className="tuan-dau">
         <div>
           <h1><span className="tuan-so">Tuần {t.tuan}</span> {t.nhanh}</h1>
-          <p>{khoang(t)}, chủ đề {t.tenCd} (tuần {t.tuan - t.cdTu + 1} trong {t.cdDen - t.cdTu + 1})</p>
+          <p>{khoang(t)}, chủ đề {t.tenCd} {`(tuần\u00a0${t.tuan - t.cdTu + 1}\u00a0trong\u00a0${t.cdDen - t.cdTu + 1})`}</p>
         </div>
         <div className="tuan-nut">
           {t !== nay && <button className="btn nho" onClick={() => doi(nay!.tuan)}>Về tuần này</button>}
@@ -93,10 +109,10 @@ export default function Tuan() {
           <button className="nut-o" disabled={k >= ds.length - 1} onClick={() => doi(ds[k + 1].tuan)} aria-label="Tuần sau"><Icon id="toi" /></button></span>
         </div>
       </header>
-      <div className="dai" role="group" aria-label="Năm ngày trong tuần">
-        {THU.map(x => <Ngay key={x} t={t} thu={x} chon={x === thu} onChon={() => setChon(x)} />)}
+      <div className="dai" role="group" aria-label="Năm ngày trong tuần" ref={dai}>
+        {THU.map(x => <Fragment key={x}><Ngay t={t} thu={x} chon={x === thu} onChon={() => setChon(x)} />{hep && x === thu && <ChiTietNgay t={t} thu={thu} trongDai />}</Fragment>)}
       </div>
-      <ChiTietNgay t={t} thu={thu} />
+      {!hep && <ChiTietNgay t={t} thu={thu} />}
       <CanChuanBi />
     </div>
   );
