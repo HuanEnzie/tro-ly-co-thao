@@ -5,6 +5,7 @@
  * (thứ 3 tuần lẻ HĐVS, tuần chẵn HĐLĐ; cuối ngày Nêu gương - Vệ sinh - Trả trẻ; cuối tuần Văn nghệ - Nêu gương).
  */
 import type { Ngay, TuanHoc } from '../khgd/types';
+import { cauNhacLe, leTrongTuan } from '../engine/lich-hoc';
 import type { TuanNhanh } from '../khgd/chi-tiet';
 import { bang, doan, goiDocx, O } from '../kho/docx-lite';
 import { CO_DIEN, coNhieuLuaChon, dongKy, KIEU_AN, ngayDu, ngayNgan, tachDeTai } from './chung';
@@ -69,6 +70,9 @@ export function noiDungCt(inp: CtInput): { tuan: CtTuan[]; canQuyet: string[] } 
     }
     out.push({ tuan: t, tieuDe, sang, chieu });
     if (lich.tu && lich.den) {
+      const utc = (x: { y: number; m: number; d: number }) => new Date(Date.UTC(x.y, x.m - 1, x.d));
+      const tu = utc(lich.tu), thuHai = new Date(tu.getTime() - ((tu.getUTCDay() + 6) % 7) * 864e5);
+      for (const n of leTrongTuan({ thuHai, tu, den: utc(lich.den) })) canQuyet.push(`Tuần ${t}: ${cauNhacLe(`thứ ${n.thu}`, n.ngay, n.le)}`);
       const so = Math.round((new Date(lich.den.y, lich.den.m - 1, lich.den.d).getTime() - new Date(lich.tu.y, lich.tu.m - 1, lich.tu.d).getTime()) / 864e5) + 1;
       if (so < 5) canQuyet.push(`Tuần ${t} chỉ học từ ${ngayNgan(lich.tu)} đến ${ngayDu(lich.den)} (${so} ngày) — cô xem các thứ còn lại.`);
     }

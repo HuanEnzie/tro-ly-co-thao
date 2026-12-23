@@ -2,6 +2,7 @@
  * Luật đối chiếu chương trình chủ đề (Lưu ý số 1 của tổ: chương trình – KH tuần – KH ngày phải khớp nhau),
  * ngày tháng – thứ, năm học, tuần lẻ (vệ sinh) / tuần chẵn (lao động), lịch quan sát có mục đích (thứ 3, thứ 5).
  */
+import { cauNhacLe, fmtUtc as fmt, khoangTuan, leTrongTuan, ngayLe } from '../lich-hoc';
 import { DATE_RE, THU_TEN, expectedYear, norm, thuSo, weekdayOf } from '../text';
 import { Issue, ParsedDoc, Program, ProgramWeek } from '../types';
 
@@ -9,7 +10,7 @@ const CODES = ['kpxh', 'kpkh', 'lqvt', 'lqcc', 'hđlđ', 'hđvs', 'kns'];
 const LABEL_PHRASES = ['pttc knxh', 'pttc', 'ptnn', 'pttm', 'ptnt', 'văn học', 'thể dục', 'tạo hình', 'âm nhạc', 'củng cố kiến thức',
   'loại tiết', 'cckt', 'đề tài', 'theo mẫu', 'nêu gương', 'vệ sinh trả trẻ', 'trả trẻ'];
 /** chữ "mềm": thêm/bớt không đổi tên tiết (vd "Hướng dẫn trẻ xếp ghế" = "Xếp ghế") */
-const SOFT = new Set(['cái', 'bài', 'hướng', 'dẫn', 'trẻ', 'dạy', 'chơi', 'trò', 'dân', 'gian', 'cho', 'các', 'ở', 'hoạt', 'động', 'hđ', 'cùng', 'về', 'ôn', 'tập']);
+const SOFT = new Set(['cái', 'bài', 'hướng', 'dẫn', 'trẻ', 'dạy', 'chơi', 'trò', 'dân', 'gian', 'cho', 'các', 'ở', 'hoạt', 'động', 'hđ', 'cùng', 'về', 'ôn', 'tập', 'đọc']);
 
 const codesOf = (s: string) => new Set(norm(s).split(' ').filter(t => CODES.includes(t)));
 /** dòng chỉ ghi thủ tục cuối ngày / loại tiết (không phải tên hoạt động) */
@@ -17,8 +18,14 @@ export const isRoutineLine = (l: string) => {
   const t = norm(l);
   return /^loại tiết/.test(t) || /^(nêu gương )?(vệ sinh )?(trả trẻ)$/.test(t) || t === 'nêu gương vệ sinh trả trẻ';
 };
+/** các cách viết cùng một tên mà cô và chương trình hay dùng lẫn nhau: coi là một, không báo lệch */
+const CUNG_TEN: [RegExp, string][] = [
+  [/ chơi (?:hoạt động|hđ) ở các góc /g, ' chơi ở các góc '], [/ (?:hoạt động|hđ) (?:chơi )?ở các góc /g, ' chơi ở các góc '],
+  [/ chữ cái /g, ' chữ '], [/ ôn bài hát /g, ' ôn hát '], [/ dạy trẻ hát /g, ' dạy hát '],
+];
 function coreTokens(s: string): string[] {
   let t = ' ' + norm(s.split('\n').filter(l => !isRoutineLine(l)).join(' ')) + ' ';
+  for (const [re, thay] of CUNG_TEN) t = t.replace(re, thay);
   for (const p of LABEL_PHRASES) t = t.split(` ${p} `).join(' ');
   return t.split(' ').filter(w => w && !CODES.includes(w));
 }
@@ -47,11 +54,8 @@ export function programWeek(prog: Program | null, tuan: number | null): ProgramW
   return (prog && tuan && prog.weeks.find(w => w.tuan === tuan)) || null;
 }
 
-function startDate(w: ProgramWeek, year: number): Date | null {
-  const m = w.khoang.match(/từ\s*(\d{1,2})\s*\/\s*(\d{1,2})/i);
-  return m ? new Date(Date.UTC(year, +m[2] - 1, +m[1])) : null;
-}
-const fmt = (d: Date) => `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
+/** so tên nhánh: “20 /11” và “20/11” là một */
+const tenNhanh = (s: string) => norm(s).replace(/\s*\/\s*/g, '/');
 
 export function checkProgram(p: ParsedDoc, prog: Program | null): Issue[] {
   const out: Issue[] = [];
@@ -73,17 +77,19 @@ export function checkProgram(p: ParsedDoc, prog: Program | null): Issue[] {
   }
 
   // ---- tiêu đề có tên chủ đề nhánh của tuần
-  if (w && w.nhanh && !norm(titleText).includes(norm(w.nhanh)))
+  if (w && w.nhanh && !tenNhanh(titleText).includes(tenNhanh(w.nhanh)))
     add({ rule: 'chuong-trinh.nhanh', level: 'xem', where: 'Tiêu đề', message: `Chương trình tuần ${w.tuan} là chủ đề nhánh “${w.nhanh}”, tiêu đề chưa ghi đúng tên này.` });
   if (!p.tuan) add({ rule: 'chuong-trinh.tuan', level: 'xem', where: 'Tiêu đề', message: 'Không tìm thấy số tuần trong tiêu đề (vd “TUẦN 12”), nên chưa đối chiếu được với chương trình.' });
   else if (prog && !w) add({ rule: 'chuong-trinh.tuan', level: 'xem', where: 'Tiêu đề', message: `Chương trình đang nạp không có tuần ${p.tuan}. Hãy nạp file chương trình của chủ đề này.` });
 
   // ---- từng ngày: thứ – ngày, tên tiết sáng/chiều
   const days = p.kind === 'kh-ngay'
-    ? p.days.map(d => ({ thu: d.thu, thuSo: d.thuSo, ngay: d.ngay, sang: d.sang.tenLines.join('\n'), chieu: d.chieu.tenLines.join('\n') }))
-    : p.week?.days.map(d => ({ thu: d.thu, thuSo: d.thuSo, ngay: d.ngay, sang: d.hoc.join('\n'), chieu: d.chieu.join('\n') })) ?? [];
-  const yearOfDays = +(days.find(d => d.ngay)?.ngay?.match(DATE_RE)?.[3] ?? 2026);
-  const start = w ? startDate(w, expectedYear(+(w.khoang.match(/từ\s*\d{1,2}\s*\/\s*(\d{1,2})/i)?.[1] ?? 11))) : null;
+    ? p.days.map(d => ({ thu: d.thu, thuSo: d.thuSo, ngay: d.ngay, nghi: d.nghi, sang: d.sang.tenLines.join('\n'), chieu: d.chieu.tenLines.join('\n') }))
+    : p.week?.days.map(d => ({ thu: d.thu, thuSo: d.thuSo, ngay: d.ngay, nghi: d.nghi, sang: d.hoc.join('\n'), chieu: d.chieu.join('\n') })) ?? [];
+  const k = w ? khoangTuan(w.khoang, w.tuan) : null;
+  const start = k?.thuHai ?? null;
+  if (k?.lech) add({ rule: 'chuong-trinh.ngay-sai', level: 'xem', where: 'Chương trình', message: k.lech });
+  const ngoaiTuan = (thu: number) => { if (!k) return false; const d = new Date(k.thuHai.getTime() + (thu - 2) * 86400000); return d < k.tu || d > k.den; };
 
   const seen = new Set<number>();
   for (const d of days) {
@@ -98,6 +104,9 @@ export function checkProgram(p: ParsedDoc, prog: Program | null): Issue[] {
           add({ rule: 'ngay.tuan', level: 'nang', where, found: d.ngay, message: `Theo chương trình, ${where.toLowerCase()} tuần ${w!.tuan} là ngày ${fmt(exp)}.`, fix: fmt(exp) });
       }
     }
+    if (d.nghi) continue;
+    const le = d.ngay ? ngayLe(d.ngay) : '';
+    if (le) add({ rule: 'ngay.nghi-le', level: 'xem', where, found: d.ngay!, message: cauNhacLe(where, d.ngay!, le).replace(', em chưa đổi lịch', '') });
     if (!w) continue;
     const pd = w.days[d.thuSo];
     if (!pd) continue;
@@ -127,7 +136,7 @@ export function checkProgram(p: ParsedDoc, prog: Program | null): Issue[] {
       });
     }
   }
-  if (w && days.length) for (let t = 2; t <= 6; t++) if (!seen.has(t)) add({ rule: 'ngay.thieu-ngay', level: 'nang', where: THU_TEN[t], message: `Thiếu ${THU_TEN[t].toLowerCase()} trong kế hoạch.` });
+  if (w && days.length) for (let t = 2; t <= 6; t++) if (!seen.has(t) && !ngoaiTuan(t)) add({ rule: 'ngay.thieu-ngay', level: 'nang', where: THU_TEN[t], message: `Thiếu ${THU_TEN[t].toLowerCase()} trong kế hoạch.` });
 
   // ---- tuần lẻ: vệ sinh; tuần chẵn: lao động (Lưu ý số 5)
   if (p.tuan) {
@@ -136,7 +145,19 @@ export function checkProgram(p: ParsedDoc, prog: Program | null): Issue[] {
       add({ rule: 'quy-dinh.tuan-le-chan', level: 'nang', where: `${THU_TEN[d.thuSo] || d.thu} – chiều`, found: d.chieu.split('\n')[0],
         message: `Tuần ${p.tuan} là tuần ${p.tuan % 2 === 0 ? 'chẵn: hoạt động lao động (HĐLĐ)' : 'lẻ: hoạt động vệ sinh (HĐVS)'}, không phải ${wrong}.`, fix: d.chieu.split('\n')[0].replace(new RegExp(wrong, 'i'), want) });
   }
-  void yearOfDays;
+  return out;
+}
+
+/** soát chính file Chương trình học: ngày của tuần, ngày lễ, HĐLĐ / HĐVS tuần chẵn lẻ */
+export function checkProgramFile(prog: Program | null): Issue[] {
+  const out: Issue[] = [];
+  for (const w of prog?.weeks ?? []) {
+    const where = `Tuần ${w.tuan}`, k = khoangTuan(w.khoang, w.tuan);
+    if (k?.lech) out.push({ rule: 'chuong-trinh.ngay-sai', level: 'nang', where, found: w.khoang, source: 'luat', message: `Ngày của tuần chưa đúng. Theo kế hoạch năm, tuần ${w.tuan} bắt đầu từ thứ hai ${fmt(k.thuHai)}.` });
+    if (k) for (const n of leTrongTuan(k)) out.push({ rule: 'ngay.nghi-le', level: 'xem', where, found: n.ngay, source: 'luat', message: `${THU_TEN[n.thu]} ${n.ngay} trùng ${n.le}: cô quyết nghỉ hay dạy bù.` });
+    const chieu = w.days[3]?.chieu ?? '', sai = w.tuan % 2 ? 'HĐLĐ' : 'HĐVS';
+    if (new RegExp(sai, 'i').test(chieu)) out.push({ rule: 'quy-dinh.tuan-le-chan', level: 'nang', where: `${where} – Thứ ba – chiều`, found: chieu.split('\n')[0], source: 'luat', message: `Tuần ${w.tuan} là tuần ${w.tuan % 2 ? 'lẻ: hoạt động vệ sinh (HĐVS)' : 'chẵn: hoạt động lao động (HĐLĐ)'}, không phải ${sai}.` });
+  }
   return out;
 }
 

@@ -61,11 +61,14 @@ export interface DayFrame {
   chieu: SlotFrame;
   /** dòng cuối ngày: ["- Nêu gương", "- Vệ sinh - Trả trẻ"] */
   cuoiNgay: string[];
+  /** ngày nằm ngoài khoảng học chương trình ghi (vd tuần Tết chỉ học đến thứ tư): chữ ghi vào ô, không soạn bài */
+  nghi?: string;
 }
 
 export interface WeekFrame {
   tuan: number;
   nhanh: string;
+  thuHai: string;            // thứ Hai của tuần (tính ngày ký), thường trùng tuNgay
   tuNgay: string;            // "23/11/2026"
   denNgay: string;           // "27/11/2026"
   tuanChan: boolean;         // chẵn: HĐLĐ, lẻ: HĐVS

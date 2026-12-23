@@ -28,6 +28,14 @@ const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' &
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const ngay = (ms: number) => new Date(ms).toLocaleDateString('vi-VN');
 const PAGE = 15_000;
+/** ngày trùng lễ / ngày nghỉ của một tuần, để trợ lý nêu ra cho cô quyết */
+const ghiChuNgay = async (khoang: string, tuan: number): Promise<Out> => {
+  const { khoangTuan, leTrongTuan, cauNhacLe, fmtUtc } = await import('../engine/lich-hoc');
+  const k = khoangTuan(khoang, tuan);
+  if (!k) return {};
+  const ds = [...(k.lech ? [k.lech] : []), ...leTrongTuan(k).map(n => cauNhacLe(`Thứ ${n.thu}`, n.ngay, n.le))];
+  return { ngay_hoc: `${fmtUtc(k.tu)} – ${fmtUtc(k.den)}`, ...(ds.length ? { can_co_quyet: ds } : {}) };
+};
 
 async function khgd(): Promise<KhgdData> {
   try { return await (await import('./engines/soan-chu-de')).duLieuNam(); } catch {
@@ -69,7 +77,7 @@ async function keHoachNam(a: Args): Promise<Out> {
     const t = d.tuan.find(x => x.tuan === tu);
     if (!t) return { loi: `Không có tuần ${tu} trong kế hoạch năm (có tuần ${d.tuan[0]?.tuan}–${d.tuan[d.tuan.length - 1]?.tuan}).` };
     const c = d.chuDe.find(x => x.so === t.chuDe);
-    return { chu_de: c ? tomCd(c) : t.chuDe, de_tai_gio_hoc_buoi_sang: deTai(t) };
+    return { chu_de: c ? tomCd(c) : t.chuDe, ...(await ghiChuNgay('', tu)), de_tai_gio_hoc_buoi_sang: deTai(t) };
   }
   if (!isNaN(cd)) {
     const c = d.chuDe.find(x => x.so === cd);
@@ -97,7 +105,7 @@ async function chuongTrinh(a: Args, ctx: ToolCtx): Promise<Out> {
   if (isNaN(tu)) return { chu_de: p.chuDe, cac_tuan: p.weeks.map(w => ({ tuan: w.tuan, nhanh: w.nhanh, thoi_gian: w.khoang.replace(/[()]/g, '').trim() })) };
   const w = p.weeks.find(x => x.tuan === tu);
   if (!w) return { loi: `Chương trình đang nạp (${p.chuDe}) không có tuần ${tu}; chỉ có tuần ${p.weeks.map(x => x.tuan).join(', ')}. Cô nạp chương trình chủ đề mới ở trang "Chương trình".` };
-  return { nguon, chu_de: p.chuDe, tuan: w.tuan, nhanh: w.nhanh, thoi_gian: w.khoang.replace(/[()]/g, '').trim(), cac_ngay: Object.fromEntries(Object.entries(w.days).map(([k, v]) => [`thu_${k}`, v])) };
+  return { nguon, chu_de: p.chuDe, tuan: w.tuan, nhanh: w.nhanh, thoi_gian: w.khoang.replace(/[()]/g, '').trim(), ...(await ghiChuNgay(w.khoang, w.tuan)), cac_ngay: Object.fromEntries(Object.entries(w.days).map(([k, v]) => [`thu_${k}`, v])) };
 }
 
 /** sửa chữ theo lời cô, ra bản mới "(đã sửa)" */

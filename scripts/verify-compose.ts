@@ -7,13 +7,14 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import program from '../src/data/chuong-trinh.json';
+import { firstTop, layoutRows, readXml } from '../src/engine/align';
 import { checkFile, checkMany, Report } from '../src/engine/checker';
 import type { Program } from '../src/engine/types';
 import { buildPrompt, cleanDraft, draftLesson, missingParts } from '../src/compose/ai';
 import { compose } from '../src/compose/compose';
 import { fakeGenerate } from '../src/compose/fake';
 import { alignTre, findReference, indexReferences } from '../src/compose/reference';
-import { baiKhung, hdTuan, splitName, suggestTre, weekFrame } from '../src/compose/rules';
+import { baiKhung, hdTuan, splitName, suggestTre, tachKetThuc, weekFrame } from '../src/compose/rules';
 import type { GenerateFn } from '../src/compose/types';
 import { parseXml, serialize } from '../src/compose/xml';
 
@@ -75,7 +76,20 @@ ok(!rep13.issues.some(i => /^(chuong-trinh|ngay|quy-dinh|cau-truc)/.test(i.rule)
 ok(rep13.parsed.days.every((d, i) => d.thuSo === f13.days[i].thu && d.ngay === f13.days[i].ngay), 'thứ và ngày tháng từng ngày khớp chương trình');
 ok(r13.nguon['tham-khao'] + r13.nguon.ai + r13.nguon.khung === 9, `9 buổi có tiến hành (tham khảo ${r13.nguon['tham-khao']}, AI ${r13.nguon.ai}, khung ${r13.nguon.khung})`);
 for (const d of rep13.parsed.days) for (const s of [d.sang, d.chieu]) if (s.co.some(l => l.trim()))
-  ok(s.co.length === s.tre.length, `${d.thu} ${s.buoi}: ${s.co.length} đoạn cô = ${s.tre.length} đoạn trẻ`);
+  ok(ne(s.tre).length > 0, `${d.thu} ${s.buoi}: cột trẻ có nội dung`);
+/** mọi câu trẻ phải ngang dòng đầu một câu của cô (đo bằng bề rộng chữ, như Word) */
+async function kiemCanHang(ten: string, docx: ArrayBuffer) {
+  const x = await readXml(docx);
+  let n = 0;
+  const lech: string[] = [];
+  for (const r of layoutRows(x.document, { styles: x.styles })) for (const t of r.tre.paras) {
+    if (t.blank) continue;
+    n++;
+    if (!r.co.paras.some(c => !c.blank && Math.abs(firstTop(c) - firstTop(t)) <= c.lineH * 0.55)) lech.push(`${r.label}: ${t.text}`);
+  }
+  ok(n > 20 && !lech.length, `${ten}: ${n} câu trẻ đều ngang câu của cô${lech.length ? ` — lệch ${lech.length}: ${lech.slice(0, 4).join(' | ')}` : ''}`);
+}
+await kiemCanHang('KH ngày tuần 13', r13.docx);
 ok(rep13.parsed.days.every(d => /vệ sinh/i.test(d.col0.join(' ')) && /trả trẻ/i.test(d.col0.join(' '))), 'cuối ngày có Vệ sinh – Trả trẻ');
 {
   const z = await JSZip.loadAsync(r13.docx);
@@ -92,7 +106,9 @@ ok(rep13.parsed.days.every(d => /vệ sinh/i.test(d.col0.join(' ')) && /trả tr
   const r12 = await compose({ tuan: 12, loai: 'kh-ngay', mau: mauNgay, thamKhao: [mauNgay] }, prog, { tenThamKhao: ['t12'] });
   writeFileSync('tests/out/kh-ngay-t12-may-soan-tham-khao.docx', Buffer.from(r12.docx));
   const rep12 = await check('t12-lai', r12.docx), orig = await check('t12-goc', mauNgay);
-  const same = rep12.parsed.days.every((d, i) => JSON.stringify(ne(d.sang.co)) === JSON.stringify(ne(orig.parsed.days[i].sang.co)) && JSON.stringify(ne(d.sang.md)) === JSON.stringify(ne(orig.parsed.days[i].sang.md)));
+  // HĐ 3 được tách mỗi ý một dòng nên so cả cột theo chữ, bỏ qua xuống dòng, gạch đầu dòng và dấu câu ngăn ý
+  const chu = (a: string[]) => ne(a).join(' ').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const same = rep12.parsed.days.every((d, i) => chu(d.sang.co) === chu(orig.parsed.days[i].sang.co) && JSON.stringify(ne(d.sang.md)) === JSON.stringify(ne(orig.parsed.days[i].sang.md)));
   ok(same, 'chép lại tuần 12 từ chính giáo án tuần 12: câu cô và mục đích yêu cầu buổi sáng giống từng chữ');
   ok(nang(rep12).length === 0, `chép lại tuần 12: không lỗi nặng (${cnt(rep12)}; bản gốc ${cnt(orig)})`);
   ok(r12.nguon.khung === 0 && r12.nguon.ai === 0, 'tuần 12 có đủ giáo án cũ nên không phải dùng AI hay khung');
@@ -168,6 +184,57 @@ ok(rep13.parsed.days.every(d => /vệ sinh/i.test(d.col0.join(' ')) && /trả tr
   ok(r.canQuyet.some(c => /KH tuần: 4 khối/.test(c)), 'KH tuần: báo cô 4 khối cả tuần mới có khung');
   const cross = checkMany([rep, rep13]);
   ok(cross.every(x => !x.issues.some(i => i.rule === 'khop.tuan-ngay')), 'KH tuần và KH ngày máy soạn khớp tên hoạt động');
+}
+
+// ---- 7b. cách trình bày cô đã chốt
+{
+  const tach = (phan: string, co: string[] = [], tre: string[] = []) => tachKetThuc([{ phan, co, tre }])[0];
+  const a = tach('3. HĐ 3: Kết thúc: Trẻ hát “Tay ngoan”, ra chơi.');
+  ok(a.phan === '3. HĐ 3: Kết thúc:' && a.co.join('|') === '- Trẻ hát “Tay ngoan”|- Ra chơi.' && a.tre.join('|') === '- Trẻ hát|- Trẻ ra chơi', 'HĐ 3: tách tiêu đề, mỗi nội dung một dòng, câu trẻ đi theo');
+  const b = tach('3. HĐ 3: Kết thúc:', ['- Cô nhận xét, khen trẻ; chuyển hoạt động.'], ['- Trẻ ra chơi']);
+  ok(b.co.join('|') === '- Cô nhận xét, khen trẻ|- Chuyển hoạt động.' && b.tre[1] === '- Trẻ ra chơi', 'HĐ 3: câu gộp bằng dấu chấm phẩy được tách, câu trẻ “ra chơi” nằm cạnh ý cuối');
+  const c = { phan: 'b. Trẻ thực hiện:', co: ['- A; b'], tre: [''] };
+  ok(tachKetThuc([c])[0] === c, 'HĐ 3: các phần khác giữ nguyên');
+  for (const [ten, mau] of [['mẫu có lề đối xứng', mauNgay], ['mẫu dựng sẵn', ab('public/mau/kh-ngay.docx')]] as const) {
+    const r = await compose({ tuan: 12, loai: 'kh-ngay', mau, thamKhao: tham }, prog, { generate: fakeGenerate });
+    const z = await JSZip.loadAsync(r.docx), x = await z.file('word/document.xml')!.async('string'), s = await z.file('word/settings.xml')!.async('string');
+    const mar = [...x.matchAll(/<w:pgMar[^>]*>/g)].map(m => m[0]);
+    ok(!/mirrorMargins/.test(s) && mar.length > 0 && mar.every(m => /w:left="1701"/.test(m) && /w:right="1134"/.test(m)), `${ten}: mọi trang lề trái 3 cm, phải 2 cm, không đối xứng`);
+    const luoi = [...x.match(/<w:tblGrid>.*?<\/w:tblGrid>/s)![0].matchAll(/w:w="(\d+)"/g)].reduce((n, m) => n + +m[1], 0);
+    ok(luoi <= 16840 - 1701 - 1134 + 120, `${ten}: bảng không lấn ra lề phải (rộng ${luoi})`);
+    let sai = 0, dem = 0;
+    for (const o of x.split('<w:tc>')) { // trong ô cô: sau “3. HĐ 3: Kết thúc:” là các đoạn “- …” không đậm
+      const ps = [...o.matchAll(/<w:p[ >].*?<\/w:p>/gs)].map(m => ({ t: [...m[0].matchAll(/<w:t[^>]*>([^<]*)</g)].map(y => y[1]).join('').trim(), dam: /<w:b\/>|<w:b w:val="(?:1|true)"/.test(m[0].match(/<w:r[ >].*/s)?.[0] ?? '') }));
+      ps.forEach((p, i) => { if (!/^3\. HĐ 3/.test(p.t)) return; dem++; const sau = ps.slice(i + 1).findIndex(q => /^1\. HĐ 1/.test(q.t)); const nd = ps.slice(i + 1, sau < 0 ? undefined : i + 1 + sau).filter(q => q.t); if (p.t !== '3. HĐ 3: Kết thúc:' || !p.dam || !nd.length || nd.some(q => q.dam || !q.t.startsWith('- '))) sai++; });
+    }
+    ok(dem === 9 && !sai, `${ten}: ${dem} tiết sáng và chiều có “3. HĐ 3: Kết thúc:” đậm đứng riêng, nội dung “- …” không đậm`);
+    await kiemCanHang(ten, r.docx);
+  }
+}
+
+// ---- 7c. ngày lễ, tuần Tết
+{
+  const w = (tuan: number, khoang: string): Program => ({ chuDe: 'x', weeks: [{ ...prog.weeks[0], tuan, khoang }] });
+  const t17 = weekFrame(w(17, '(từ 28/12 đến 01/01/2027)'), 17);
+  ok(t17.days.every(d => !d.nghi) && t17.denNgay === '01/01/2027' && t17.canQuyet.some(c => /01\/01\/2027 trùng Tết Dương lịch: cô quyết/.test(c)), 'tuần 17: nêu thứ sáu trùng Tết Dương lịch, không tự đổi lịch');
+  const p21 = w(21, '(từ 01/02 đến 03/02/2027)');
+  const r = await compose({ tuan: 21, loai: 'kh-ngay', mau: ab('public/mau/kh-ngay.docx') }, p21, {});
+  const rep = await checkFile('t21', r.docx, p21);
+  ok(/Từ 01\/02\/2027-03\/02\/2027/.test(rep.parsed.title.join(' ')) && rep.parsed.days.map(d => !!d.nghi).join() === 'false,false,false,true,true', 'tuần 21: tiêu đề đến 03/02, thứ năm – thứ sáu ghi “Nghỉ Tết Nguyên Đán”');
+  ok(!nang(rep).length && r.canQuyet.filter(c => /chưa có ngày dạy/.test(c)).length === 2, `tuần 21: soát không báo thiếu ngày, có nhắc 2 đề tài chưa có ngày dạy (${nang(rep).map(i => i.message).join(' | ')})`);
+  const sai = weekFrame(w(19, '(từ 18/11 đến 22/11/ 2026)'), 19);
+  ok(sai.tuNgay === '18/01/2027' && sai.canQuyet.some(c => /chưa đúng ngày/.test(c)), 'chương trình gõ nhầm tháng (tuần 19 “18/11”): lấy theo kế hoạch năm và báo cô');
+}
+
+// ---- 7d. AI hỏng giữa chừng: không gọi lỗi từng buổi
+{
+  let n = 0;
+  const r = await compose({ tuan: 13, loai: 'kh-ngay', mau: mauNgay }, prog, { generate: async () => { n++; throw new Error('Hôm nay đã dùng hết lượt.'); } });
+  ok(n === 1 && r.nguon.khung === 9, `AI hết lượt: gọi ${n} lần rồi dùng khung cho cả 9 buổi`);
+  const huy = Object.assign(new Error('dừng'), { name: 'AbortError' });
+  let bat = false;
+  try { await compose({ tuan: 13, loai: 'kh-ngay', mau: mauNgay }, prog, { generate: async () => { throw huy; } }); } catch (e) { bat = e === huy; }
+  ok(bat, 'cô bấm Dừng: ngừng soạn, không lưu file khung');
 }
 
 // ---- 8. mở bằng Word (COM, chỉ đọc)

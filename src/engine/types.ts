@@ -45,6 +45,7 @@ export interface DayPlan {
   sang: Section;
   chieu: Section;
   col0: string[];        // nguyên cột 1 (để soát Nêu gương / Vệ sinh – Trả trẻ)
+  nghi?: boolean;        // hàng ghi “Nghỉ …” (Tết, lễ): không có bài
 }
 
 export interface WeekDay {
@@ -53,6 +54,7 @@ export interface WeekDay {
   ngay: string | null;
   hoc: string[];         // cột Hoạt động học
   chieu: string[];       // cột Hoạt động chiều
+  nghi?: boolean;
 }
 
 export interface ParsedDoc {

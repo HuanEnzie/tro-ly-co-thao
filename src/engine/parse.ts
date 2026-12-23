@@ -8,6 +8,8 @@ import { DATE_RE, THU_TEN, nonEmpty, norm, thuSo } from './text';
 import { DayPlan, DocKind, ParsedDoc, Program, ProgramWeek, Section, WeekDay } from './types';
 
 const isDayStart = (s: string) => /^\s*thứ\s+(hai|ba|tư|năm|sáu|[2-6])(?![\p{L}\p{N}])/iu.test(s);
+/** ngày nghỉ: không có tên hoạt động, ô bên cạnh chỉ ghi “Nghỉ Tết…” */
+const laNghi = (lines: string[]) => { const s = nonEmpty(lines).join(' ').trim(); return s.length < 80 && /^nghỉ(?![\p{L}])/iu.test(s); };
 const firstLine = (lines: string[]) => nonEmpty(lines)[0] ?? '';
 
 function mainTable(doc: DocModel): { tbl: Table; index: number } | null {
@@ -74,6 +76,7 @@ function parseDayRow(cells: string[][]): DayPlan {
     sang: section('sáng', tenSang, mdS, cbS, coS, c4.slice(0, cut)),
     chieu: section('chiều', tenChieu, mdC, cbC, coC, c4.slice(cut)),
     col0: c0,
+    ...(iHoc < 0 && iChieu < 0 && laNghi([...c1, ...c2, ...c3]) ? { nghi: true } : {}),
   };
 }
 
@@ -120,7 +123,7 @@ export function parseDoc(doc: DocModel): ParsedDoc {
       const head0 = nonEmpty(c0).join(' ');
       const at = (i: number) => (i >= 0 ? r.cells[i]?.lines ?? [] : []);
       const thu = head0.match(/thứ\s+\S+/i)?.[0] ?? '';
-      days.push({ thu: THU_TEN[thuSo(thu)] || thu, thuSo: thuSo(thu), ngay: head0.match(DATE_RE)?.[0]?.replace(/\s/g, '') ?? null, hoc: nonEmpty(at(ci.hoc)), chieu: nonEmpty(at(ci.chieu)) });
+      days.push({ thu: THU_TEN[thuSo(thu)] || thu, thuSo: thuSo(thu), ngay: head0.match(DATE_RE)?.[0]?.replace(/\s/g, '') ?? null, hoc: nonEmpty(at(ci.hoc)), chieu: nonEmpty(at(ci.chieu)), ...(laNghi(at(ci.hoc)) ? { nghi: true } : {}) });
       // ô gộp: nội dung nằm ở ô "restart" (hàng đầu); các hàng sau rỗng
       if (!donTre.length) donTre = at(ci.don);
       if (!theDucSang.length) theDucSang = at(ci.td);

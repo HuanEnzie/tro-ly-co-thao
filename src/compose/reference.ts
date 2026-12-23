@@ -9,7 +9,7 @@ import { classify } from '../engine/rules/structure';
 import { compareName } from '../engine/rules/program';
 import { THU_TEN, nonEmpty, norm } from '../engine/text';
 import type { Section } from '../engine/types';
-import { suggestTre } from './rules';
+import { KET_THUC, suggestTre, tachKetThuc } from './rules';
 import type { LessonDraft, LessonStep, SlotFrame } from './types';
 
 export interface RefEntry { file: string; thuTen: string; buoi: 'sáng' | 'chiều'; section: Section }
@@ -61,7 +61,7 @@ export function sectionToDraft(s: Section, thu: number): LessonDraft {
   }
   return {
     thu, buoi: s.buoi, loaiTiet: s.loai.replace(/\.$/, ''), tenDeTai: s.ten,
-    md: nonEmpty(s.md), cb: nonEmpty(s.cb), steps: steps.filter(x => x.phan || x.co.length), nguon: 'tham-khao',
+    md: nonEmpty(s.md), cb: nonEmpty(s.cb), steps: tachKetThuc(steps.filter(x => x.phan || x.co.length)), nguon: 'tham-khao',
   };
 }
 
@@ -81,7 +81,7 @@ export function findReference(index: RefEntry[], frame: SlotFrame, thu: number):
   // HĐ 3 để trống trong giáo án cũ: thêm câu kết thúc chung để không bị báo thiếu (ghi chú cho cô)
   const last = draft.steps[draft.steps.length - 1];
   const empty3 = last && /^3\s*\.\s*(HĐ\s*3\s*:?\s*)?kết thúc\s*[:.]?\s*$/i.test(last.phan) && !last.co.length;
-  if (empty3) { last.co.push('- Cô nhận xét, khen trẻ; chuyển hoạt động.'); last.tre.push('- Trẻ ra chơi'); }
+  if (empty3) { last.co.push(...KET_THUC.co); last.tre.push(...KET_THUC.tre); }
   const from = `${best.e.file} – ${best.e.thuTen} ${best.e.buoi}`;
   draft.ghiChu = [`Chép từ giáo án cũ: ${from}${best.gan ? ' (tên gần giống, cô đối chiếu)' : ''}.`, ...(empty3 ? ['Giáo án cũ để trống HĐ 3, máy thêm câu kết thúc chung.'] : [])];
   return { draft, from, gan: best.gan };

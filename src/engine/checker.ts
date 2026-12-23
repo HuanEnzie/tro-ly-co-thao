@@ -5,7 +5,7 @@
 import { DocModel, readDocx } from './docx';
 import { parseDoc, parseProgram } from './parse';
 import { checkCross, checkLayout, checkPrep } from './rules/prep';
-import { checkProgram, checkQuanSat } from './rules/program';
+import { checkProgram, checkProgramFile, checkQuanSat } from './rules/program';
 import { checkSpelling } from './rules/spelling';
 import { checkStructure } from './rules/structure';
 import { Issue, Level, ParsedDoc, Program } from './types';
@@ -42,7 +42,7 @@ export function countLevels(list: Issue[]): Record<Level, number> {
 export function checkDoc(name: string, doc: DocModel, program: Program | null): Report {
   const parsed = parseDoc(doc);
   const issues = parsed.kind === 'khac' || parsed.kind === 'chuong-trinh'
-    ? checkSpelling(parsed)
+    ? [...(parsed.kind === 'chuong-trinh' ? checkProgramFile(parseProgram(doc)) : []), ...checkSpelling(parsed)]
     : [
         ...checkProgram(parsed, program),
         ...checkQuanSat(parsed),

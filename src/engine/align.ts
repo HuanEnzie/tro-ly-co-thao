@@ -413,6 +413,15 @@ export interface RealignResult { xml: string; changes: AlignChange[]; unresolved
 
 const stripIds = (p: string) => p.replace(/\sw14:(paraId|textId)="[^"]*"/g, '');
 
+/** ô “rỗng” để đo đoạn văn khi đang dựng file (chưa có hàng thật): cùng kiểu bảng, bề rộng ô (twip) */
+export function oDo(tblPrXml: string, styles: string | undefined, widthTw: number): CellGeo {
+  const db = parseStyles(styles);
+  const cm = tblPrXml.match(/<w:tblCellMar>([\s\S]*?)<\/w:tblCellMar>/)?.[1] ?? '';
+  const side = (n: string, d: number) => num(attr(cm.match(new RegExp(`<w:${n}\\b[^>]*>`))?.[0] ?? '', 'w')) ?? d;
+  const ctx: TblCtx = { db, tblStyle: styleChain(db, attr(tblPrXml.match(/<w:tblStyle\b[^>]*>/)?.[0] ?? '', 'val')), marL: side('left', side('start', 108)), marR: side('right', side('end', 108)), marT: side('top', 0) };
+  return { paras: [], height: 0, ctx, widthTw, marL: ctx.marL, marR: ctx.marR, s: 0, e: 0 };
+}
+
 /** đo 1 đoạn <w:p> (chuỗi XML) như thể nó nằm trong ô này */
 export function measureInCell(cell: CellGeo, pXml: string): ParaGeo {
   const fake = `<w:body>${pXml}</w:body>`;

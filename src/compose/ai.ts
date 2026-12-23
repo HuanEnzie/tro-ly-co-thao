@@ -7,7 +7,7 @@
  */
 import { checkStructure } from '../engine/rules/structure';
 import type { ParsedDoc, Section } from '../engine/types';
-import { HAS_CHO_DIEN, baiKhung, khungTiet, suggestTre } from './rules';
+import { HAS_CHO_DIEN, baiKhung, coreOf, khungTiet, suggestTre, tachKetThuc } from './rules';
 import type { GenerateFn, LessonDraft, LessonStep, SlotFrame } from './types';
 
 export interface LessonInfo {
@@ -55,6 +55,7 @@ export function cleanDraft(raw: unknown, frame: SlotFrame, thu: number): { draft
   const o = (raw && typeof raw === 'object' ? raw : {}) as { md?: unknown; cb?: unknown; steps?: unknown };
   const md = arr(o.md).map(curly), cb = arr(o.cb).map(curly);
   const steps: LessonStep[] = [];
+  const ten = coreOf(frame.tenDeTai);
   const literary = ['truyen', 'tho', 'am-nhac', 'tcdg', 'dong-dao'].includes(frame.kind);
   for (const s of Array.isArray(o.steps) ? o.steps : []) {
     if (!s || typeof s !== 'object') continue;
@@ -65,7 +66,7 @@ export function cleanDraft(raw: unknown, frame: SlotFrame, thu: number): { draft
     coRaw.forEach((c, i) => {
       if (typeof c !== 'string' || !c.trim()) return;       // bỏ cả đoạn cô rỗng và câu trẻ đi kèm
       let line = curly(c.replace(/\s+/g, ' ').trim());
-      if (literary && NEED_CHECK.test(line) && !HAS_CHO_DIEN.test(line)) line += ' [Cô đối chiếu: nội dung do máy soạn, đối chiếu nguyên tác]';
+      if (literary && NEED_CHECK.test(line.split(`“${ten}”`).join('')) && !HAS_CHO_DIEN.test(line)) line += ' [Cô đối chiếu: nội dung do máy soạn, đối chiếu nguyên tác]';
       co.push(line);
       const t = typeof treRaw[i] === 'string' ? curly((treRaw[i] as string).replace(/\s+/g, ' ').trim()) : '';
       tre.push(t || suggestTre(line));
@@ -77,7 +78,7 @@ export function cleanDraft(raw: unknown, frame: SlotFrame, thu: number): { draft
   if (!cb.length) problems.push('Thiếu chuẩn bị.');
   if (steps.length < 3) problems.push('Quá ít bước (cần ít nhất HĐ 1, HĐ 2, HĐ 3).');
   if (problems.some(p => /^(Thiếu|Quá)/.test(p))) return { draft: null, problems };
-  return { draft: { thu, buoi: frame.buoi, loaiTiet: frame.loaiTiet, tenDeTai: frame.tenDeTai, md, cb, steps, nguon: 'ai' }, problems };
+  return { draft: { thu, buoi: frame.buoi, loaiTiet: frame.loaiTiet, tenDeTai: frame.tenDeTai, md, cb, steps: tachKetThuc(steps), nguon: 'ai' }, problems };
 }
 
 /** chạy bộ kiểm cấu trúc của tổ trên một buổi: trả danh sách phần còn thiếu (rỗng = đạt) */
@@ -107,7 +108,7 @@ export async function draftLesson(info: LessonInfo, generate: GenerateFn): Promi
   let loi: string[] = [];
   for (let lan = 0; lan < 2; lan++) {
     let text: string;
-    try { text = await generate(buildPrompt(info, loi)); } catch (e) { loi = [`AI không trả lời (${(e as Error).message}).`]; break; }
+    try { text = await generate(buildPrompt(info, loi)); } catch (e) { if ((e as Error).name === 'AbortError') throw e; loi = [`AI không trả lời (${(e as Error).message}).`]; break; }
     const { draft, problems } = cleanDraft(parseJson(text), f, info.thu);
     if (!draft) { loi = problems; continue; }
     const thieu = missingParts(draft, f);

@@ -78,6 +78,13 @@ ok(has(t11, 'chinh-ta.go-dup', found('tthực')), 'KH ngày tuần 11: gõ thừ
 ok(has(t11, 'trinh-bay.sau-hai-cham', found('PTNT:KPXH')), 'KH ngày tuần 11: “PTNT:KPXH” thiếu dấu cách');
 ok(has(t11, 'trinh-bay.ten-thu', found('Thứ 4')), 'KH ngày tuần 11: “Thứ 4”, “Thứ 5” lẫn với “Thứ hai”');
 
+ok(t11.counts.nang === 0, `KH ngày tuần 11: không báo nhầm lỗi nặng (có ${t11.counts.nang}: ${t11.issues.filter(i => i.level === 'nang').map(i => i.message).join(' | ')})`);
+ok(!has(t11, 'chuong-trinh.nhanh'), 'KH ngày tuần 11: “20 /11” trong tiêu đề khớp “20/11”');
+
+// 4b. KH ngày tuần 14: chuẩn bị còn tên bài thơ tuần 11
+const { r: t14 } = await load('kh-ngay-t14');
+ok(has(t14, 'noi-dung.chep-nham', at('Thứ ba – sáng')), 'KH ngày tuần 14: bắt “Nghe lời cô giáo” chép nhầm ở tiết “Vè nghề nghiệp”');
+
 // 5. Đối chứng: bản Claude soạn 10/11 phải sạch lỗi nặng
 const { r: c1 } = await load('kh-ngay-t12-claude');
 const { r: c2 } = await load('kh-tuan-t12-claude');

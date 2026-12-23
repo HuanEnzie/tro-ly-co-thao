@@ -6,14 +6,32 @@
 import { THU_TEN, clip, norm } from '../text';
 import { Issue, ParsedDoc } from '../types';
 import { compareName } from './program';
+import { classify } from './structure';
 
 function songsIn(lines: string[]): string[] {
   const text = lines.join('\n');
   const found = new Set<string>();
-  for (const m of text.matchAll(/(?:hát|bài hát|nhạc|nghe|vận động|múa)[^“"\n]{0,25}[“"]\s*([^”"\n]{3,60}?)\s*[”"]/giu)) found.add(m[1].trim());
+  for (const m of text.matchAll(/(?<!\p{L})(?:hát|bài hát|nhạc|nghe|vận động|múa)[^“"\n]{0,25}[“"]\s*([^”"\n]{3,60}?)\s*[”"]/giu)) found.add(m[1].trim());
   for (const m of text.matchAll(/[“"]([^”"\n]*vũ điệu[^”"\n]*)[”"]/giu)) found.add(m[1].trim());
-  for (const m of text.matchAll(/(?:nghe hát|hát)\s+bài\s*:\s*([^\n.,;“"]{3,40})/giu)) found.add(m[1].trim());
+  for (const m of text.matchAll(/(?<!\p{L})(?:nghe hát|hát)\s+bài\s*:\s*([^\n.,;“"]{3,40})/giu)) found.add(m[1].trim());
   return [...found];
+}
+
+/**
+ * Mục đích / chuẩn bị còn tên bài thơ, truyện của giáo án cũ (chép sang tuần khác quên đổi).
+ * Chỉ xét tiết thơ, truyện: hai loại này mỗi tiết đúng một bài, tên khác là chép nhầm.
+ */
+function chepNham(s: ParsedDoc['days'][number]['sang'], where: string): Issue[] {
+  const kind = classify(s.ten);
+  if (kind !== 'tho' && kind !== 'truyen') return [];
+  const re = kind === 'tho' ? /(?<!\p{L})(?:bài thơ|bài vè|bài đồng dao)\s*:?\s*[“"]([^”"\n]{3,60})[”"]/giu : /(?<!\p{L})(?:câu chuyện|câu truyện|truyện)\s*:?\s*[“"]([^”"\n]{3,60})[”"]/giu;
+  const ten = norm(s.ten), out: Issue[] = [];
+  for (const [cot, lines] of [['Mục đích yêu cầu', s.md], ['Chuẩn bị', s.cb]] as const) for (const l of lines) for (const m of l.matchAll(re)) {
+    const x = norm(m[1]);
+    if (ten.includes(x) || x.split(' ').filter(w => ten.split(' ').includes(w)).length >= x.split(' ').length - 1) continue; // sai một chữ là lỗi gõ, không phải bài khác
+    out.push({ rule: 'noi-dung.chep-nham', level: 'xem', where: `${where} – ${cot}`, found: m[0], source: 'luat', message: `Tiết này dạy “${s.ten.replace(/^.*:\s*/, '')}” nhưng ${cot.toLowerCase()} còn ghi ${m[0]}, có thể chép từ giáo án cũ quên đổi.` });
+  }
+  return out;
 }
 
 export function checkPrep(p: ParsedDoc): Issue[] {
@@ -25,12 +43,18 @@ export function checkPrep(p: ParsedDoc): Issue[] {
     const where = `${THU_TEN[d.thuSo] || d.thu} – ${s.buoi} – Chuẩn bị`;
     const cb = norm(s.cb.join(' '));
     const cbHasNamed = /[“"]/.test(s.cb.join(' '));
+    const thieu: string[] = [];
     for (const song of songsIn(co)) {
       if (norm(s.ten).includes(norm(song))) continue; // tên chính tiết học (vd “Bật liên tục vào vòng”), không phải bài hát
       if (cb.includes(norm(song))) continue;
       if (!cbHasNamed && /nhạc/.test(cb)) continue; // chuẩn bị ghi chung “Nhạc bài hát”
-      out.push({ rule: 'chuan-bi.nhac', level: 'xem', where, found: song, source: 'luat', message: `Phần tiến hành dùng bài “${song}” nhưng chuẩn bị chưa có nhạc bài này.`, fix: `Nhạc bài hát “${song}”` });
+      if (!thieu.some(x => norm(x) === norm(song))) thieu.push(song);
     }
+    if (thieu.length) { // mỗi buổi một dòng, không báo rời từng bài
+      const ten = thieu.map(x => `“${x}”`).join(', ');
+      out.push({ rule: 'chuan-bi.nhac', level: 'xem', where, found: thieu[0], source: 'luat', message: `Phần tiến hành dùng bài ${ten} nhưng chuẩn bị chưa có nhạc ${thieu.length > 1 ? 'các bài' : 'bài'} này.`, fix: `Nhạc bài hát ${ten}` });
+    }
+    out.push(...chepNham(s, `${THU_TEN[d.thuSo] || d.thu} – ${s.buoi}`));
     const vid = co.find(l => /video|clip/i.test(l));
     if (vid && !/video|clip/.test(cb))
       out.push({ rule: 'chuan-bi.video', level: 'xem', where, found: clip(vid.trim()), source: 'luat', message: 'Phần tiến hành có xem video nhưng chuẩn bị chưa có video.' });
