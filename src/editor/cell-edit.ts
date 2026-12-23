@@ -283,8 +283,9 @@ export function editParagraph(p: string, newText: string, opt: ApplyOptions = {}
         owner.get(t)!.touched = true;
       }
     } else { // chỉ chèn: lấy định dạng ký tự đứng trước
-      let t = [...toks].reverse().find(x => x.start + x.orig.length === h.s && x.orig.length > 0);
-      let ls = t ? t.orig.length : 0;
+      // đoạn chữ chứa điểm chèn (giữa hoặc cuối đoạn chữ), không thì đầu đoạn kế tiếp
+      let t = toks.find(x => x.start < h.s && h.s <= x.start + x.orig.length);
+      let ls = t ? h.s - t.start : 0;
       if (!t) { t = toks.find(x => x.start >= h.s) ?? toks[toks.length - 1]; ls = t.start >= h.s ? 0 : t.orig.length; }
       t.text = t.text.slice(0, ls) + ins + t.text.slice(ls);
       owner.get(t)!.touched = true;

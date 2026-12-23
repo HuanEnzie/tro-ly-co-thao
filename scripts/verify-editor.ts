@@ -227,6 +227,31 @@ writeFileSync('tests/out/kh-ngay-t12-chinh (sửa tay, tô vàng).docx', Buffer.
   ok(names0 === names1, `các phần khác của file .docx giữ nguyên (${fl(z).length} mục)`);
 }
 
+// ---- 7b. sửa ngẫu nhiên mọi đoạn (chèn đầu / giữa / cuối câu, xoá, thay, trộn): đọc lại phải đúng nguyên văn ----
+{
+  const P = (t: string, b = '') => `<w:p><w:r>${b}<w:t xml:space="preserve">${t}</w:t></w:r></w:p>`;
+  const doc = (p: string) => p.match(/<w:t[^>]*>[^<]*/g)?.map(x => x.replace(/<[^>]*>/, '')).join('') ?? '';
+  ok(doc(editParagraph(P('Trẻ hát bài Cá vàng'), 'Trẻ hát to bài Cá vàng')) === 'Trẻ hát to bài Cá vàng', 'chèn một chữ vào giữa câu thì chữ nằm đúng giữa câu');
+  let hat = 20261224;
+  const rnd = (n: number) => { hat = (hat * 1103515245 + 12345) & 0x7fffffff; return hat % n; };
+  const them = ['to', 'cùng cô', 'và', '(2 lần)', 'nhé.', 'Trẻ', '– 3 & 4'];
+  let sai = 0, lan = 0, vd = '';
+  for (const hl of [false, true]) for (const p of listEditable(xml0).filter(x => x.text.trim())) {
+    const tu = p.text.split(/( +)/);
+    for (let k = 0, n = 1 + rnd(3); k < n; k++) {
+      const i = rnd(tu.length), kieu = rnd(4);
+      if (kieu === 0) tu.splice(i, 0, them[rnd(them.length)]); else if (kieu === 1) tu.splice(i, 0, ` ${them[rnd(them.length)]} `); else if (kieu === 2) tu.splice(i, 1); else tu[i] = them[rnd(them.length)];
+    }
+    const moi = tu.join('');
+    if (!moi.trim() || moi === p.text) continue;
+    lan++;
+    const x2 = applyTextEditsXml(xml0, [{ loc: p.loc, newText: moi }], { highlight: hl }).xml;
+    const ra = listCells(x2).find(c => c.tbl === p.loc.tbl && c.row === p.loc.row && c.cell === p.loc.cell)?.paras[p.loc.para]?.text;
+    if (ra !== moi.normalize('NFC') && ra !== moi) { sai++; vd ||= `“${p.text}” → “${moi}” ra “${ra}”`; }
+  }
+  ok(lan > 300 && !sai, `sửa ngẫu nhiên ${lan} câu: đọc lại đúng nguyên văn${sai ? ` (sai ${sai}, ví dụ ${vd})` : ''}`);
+}
+
 // ---- 8. khớp đoạn bản xem trước (thuật toán) ----
 {
   const model = ['A', '', 'B', 'C', '', 'D'];
